@@ -1,10 +1,10 @@
-# VoiceForge Bharat: build spec
+# noEffortLabs: build spec
 
 Build Arena Hackathon, Problem Statement 2 (No-Code Voice AI Agent Builder, ElevenLabs mandatory).
 Agreed in the planning interview on 30 Oct 2026. Covers PRD sections 1 to 11.
 
 ## Positioning
-ElevenLabs already ships agent creation, testing and a receptionist product. VoiceForge Bharat does not rebuild them. It is an India-first orchestration layer on top of ElevenAgents for non-technical owners (Meera's dental clinic), and it adds:
+ElevenLabs already ships agent creation, testing and a receptionist product. noEffortLabs does not rebuild them. It is an India-first orchestration layer on top of ElevenAgents for non-technical owners (Meera's dental clinic), and it adds:
 1. A Hinglish voice interview that creates the agent ("Architect" meta-agent).
 2. Synthetic Indian caller stress tests, a Readiness score and one-click fixes.
 3. Industry compliance packs (TRAI calling hours, DPDP, AI disclosure).

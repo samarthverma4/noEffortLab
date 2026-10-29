@@ -82,7 +82,7 @@ let connecting: Promise<typeof mongoose> | null = null;
 
 export async function connectStore() {
   if (!useMongo()) return;
-  connecting ??= mongoose.connect(process.env.MONGODB_URI!, { dbName: process.env.MONGODB_DB || "voiceforge" });
+  connecting ??= mongoose.connect(process.env.MONGODB_URI!, { dbName: process.env.MONGODB_DB || "noeffortlabs" });
   await connecting;
   await Promise.all(
     (["agents", "calls", "callers", "campaigns", "consents", "bookings"] as Collection[]).map((c) =>
@@ -92,7 +92,7 @@ export async function connectStore() {
 }
 
 type MongoDoc = { _id: string; workspace: string; data: Doc; updatedAt: Date };
-const coll = (c: Collection) => mongoose.connection.collection<MongoDoc>(`vf_${c}`);
+const coll = (c: Collection) => mongoose.connection.collection<MongoDoc>(`nel_${c}`);
 
 const DATA_DIR = path.join(process.cwd(), ".data");
 async function readFile(col: Collection): Promise<Record<string, Doc>> {

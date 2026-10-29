@@ -39,7 +39,7 @@ hooks.post("/webhooks/init", ...guard, h(async (req, res) => {
   const caller = rec && key ? await get<CallerRecord>("callers", callerId(rec.id, key)) : null;
   res.json({
     type: "conversation_initiation_client_data",
-    dynamic_variables: { caller_name: caller?.name ?? "", last_call_summary: caller?.summary ?? "", vf_visitor: key, vf_channel: "phone" },
+    dynamic_variables: { caller_name: caller?.name ?? "", last_call_summary: caller?.summary ?? "", ne_visitor: key, ne_channel: "phone" },
   });
 }));
 

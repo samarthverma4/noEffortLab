@@ -3,14 +3,14 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 // Builder UI in English or Hindi. Agents speak whatever languages they are configured for.
 const STRINGS = {
   en: {
-    tagline: "Voice assistants for every business in Bharat",
-    myAssistants: "My assistants",
-    newAssistant: "New assistant",
-    heroTitle: "Describe your assistant. Hear it talk in a minute.",
-    heroSub: "Write it the way you would explain it to a new receptionist. We build the conversation, pick a voice, and get it ready for your phone line.",
+    tagline: "Voice agents, built from a sentence",
+    myAssistants: "Agents",
+    newAssistant: "New agent",
+    heroTitle: "What should your voice agent do?",
+    heroSub: "Describe it the way you would brief a new receptionist. You will be talking to it in about a minute, then you can put it on your website or phone line.",
     briefPlaceholder: "A friendly receptionist for my dental clinic who speaks English and Hindi, books appointments, answers cleaning price questions, and transfers to me if a patient is in pain.",
-    build: "Build my assistant",
-    orTalk: "Or explain it out loud",
+    build: "Create agent",
+    orTalk: "Talk it through",
     talkToSaathi: "Talk to Saathi",
     saathiHint: "Saathi asks a few questions in Hindi or English and writes it for you.",
     startWith: "Start from a common job",
@@ -33,14 +33,14 @@ const STRINGS = {
     flagged: "Needs your attention",
   },
   hi: {
-    tagline: "भारत के हर कारोबार के लिए वॉइस असिस्टेंट",
-    myAssistants: "मेरे असिस्टेंट",
-    newAssistant: "नया असिस्टेंट",
-    heroTitle: "अपना असिस्टेंट बताइए। एक मिनट में उसकी आवाज़ सुनिए।",
+    tagline: "एक वाक्य से बना वॉइस एजेंट",
+    myAssistants: "एजेंट",
+    newAssistant: "नया एजेंट",
+    heroTitle: "आपका वॉइस एजेंट क्या करे?",
     heroSub: "वैसे ही लिखिए जैसे किसी नए रिसेप्शनिस्ट को समझाते। बातचीत, आवाज़ और फ़ोन लाइन की तैयारी हम करेंगे।",
     briefPlaceholder: "मेरे डेंटल क्लिनिक के लिए एक दोस्ताना रिसेप्शनिस्ट जो हिंदी और अंग्रेज़ी बोले, अपॉइंटमेंट बुक करे, सफ़ाई की कीमत बताए, और मरीज़ को दर्द हो तो मुझे कॉल ट्रांसफ़र करे।",
-    build: "मेरा असिस्टेंट बनाइए",
-    orTalk: "या बोलकर बताइए",
+    build: "एजेंट बनाइए",
+    orTalk: "बोलकर बताइए",
     talkToSaathi: "साथी से बात करें",
     saathiHint: "साथी हिंदी या अंग्रेज़ी में कुछ सवाल पूछेगा और आपके लिए लिख देगा।",
     startWith: "किसी आम काम से शुरू करें",
@@ -72,7 +72,7 @@ const Ctx = createContext<{ lang: Lang; t: Dict; setLang: (l: Lang) => void }>({
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(() => {
     try {
-      return (localStorage.getItem("vf_lang") as Lang) || "en";
+      return (localStorage.getItem("ne_lang") as Lang) || "en";
     } catch {
       return "en";
     }
@@ -80,7 +80,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const setLang = (l: Lang) => {
     setLangState(l);
     try {
-      localStorage.setItem("vf_lang", l);
+      localStorage.setItem("ne_lang", l);
     } catch {
       // private mode: language just won't persist
     }

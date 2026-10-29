@@ -1,4 +1,4 @@
-# VoiceForge Bharat
+# noEffortLabs
 
 **Describe a voice assistant in plain words, talk to it, fix it, and put it on a phone line. Built on ElevenLabs, made for India.**
 
@@ -8,7 +8,7 @@ Meera runs a dental clinic. She types (or says, in Hindi) *"a friendly reception
 
 ## What makes it different
 
-ElevenLabs already lets developers build agents. VoiceForge Bharat is the layer a non-technical owner in India needs on top:
+ElevenLabs already lets developers build agents. noEffortLabs is the layer a non-technical owner in India needs on top:
 
 1. **Speak your assistant into existence.** "Saathi", itself an ElevenLabs agent, interviews the owner in English, Hindi or Hinglish and hands the brief to the builder through a client tool.
 2. **Readiness test before real callers.** Claude writes Indian test personas; ElevenLabs' simulate-conversation API runs them against the live agent (tools mocked); Claude grades each call; failures become one-click plain-language fixes.
@@ -103,4 +103,4 @@ This project was built during the hackathon with AI help, disclosed here as requ
 
 ## Licences
 
-Code: MIT. Fonts: Bricolage Grotesque, Hind and IBM Plex Mono (SIL Open Font License), self-hosted via Fontsource. Icons: Lucide (ISC).
+Code: MIT. Fonts: Inter, Geist Mono and Hind (SIL Open Font License), self-hosted via Fontsource. Icons: Lucide (ISC).

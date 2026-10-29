@@ -18,7 +18,7 @@ export function Talk({ mode }: { mode: "page" | "widget" }) {
     api<Info>(`/public/${slug}`).then(setInfo).catch((e) => setErr(e.message));
   }, [slug]);
 
-  if (err) return <p className="p-6 text-center text-kumkum">{err}</p>;
+  if (err) return <p className="p-6 text-center text-bad">{err}</p>;
   if (!info) return <p className="p-6 text-center text-muted">Loading…</p>;
   return (
     <ConversationProvider>
@@ -37,24 +37,24 @@ function Caller({ slug, info, mode }: { slug: string; info: Info; mode: "page" |
     <div className={`flex min-h-dvh flex-col items-center ${compact ? "justify-between bg-white p-4" : "justify-center px-4 py-10"}`}>
       <div className="text-center">
         <p className="text-sm text-muted">{info.businessName}</p>
-        <h1 className={`${compact ? "text-xl" : "text-4xl"} font-bold`}>{info.name}</h1>
+        <h1 className={`${compact ? "text-xl" : "text-4xl"} font-semibold`}>{info.name}</h1>
       </div>
       <div className="my-4">
         <Orb size={compact ? 150 : 240} active={v.status === "connected"} speaking={v.isSpeaking} getInput={v.getInput} getOutput={v.getOutput} />
       </div>
       {live ? (
         <button className="btn btn-ghost" onClick={() => v.stop()}>
-          <Square className="size-4 text-kumkum" /> End call
+          <Square className="size-4 text-bad" /> End call
         </button>
       ) : (
-        <button className="btn btn-voice text-lg" onClick={() => v.start(() => api(`/public/${slug}?session=1&visitor=${encodeURIComponent(visitorId())}&channel=${mode === "widget" ? "widget" : "web"}`))}>
+        <button className="btn btn-primary" onClick={() => v.start(() => api(`/public/${slug}?session=1&visitor=${encodeURIComponent(visitorId())}&channel=${mode === "widget" ? "widget" : "web"}`))}>
           <Mic className="size-5" /> Talk to us
         </button>
       )}
-      {v.error && <p className="mt-3 max-w-sm text-center text-sm text-kumkum">{v.error}</p>}
+      {v.error && <p className="mt-3 max-w-sm text-center text-sm text-bad">{v.error}</p>}
       <ul className="mt-4 w-full max-w-md space-y-2" aria-live="polite">
         {last.map((t) => (
-          <li key={t.id} className={`rounded-xl px-3 py-2 text-sm ${t.role === "agent" ? "bg-marigold-soft" : "bg-chalk"}`}>
+          <li key={t.id} className={`rounded-xl px-3 py-2 text-sm ${t.role === "agent" ? "bg-subtle" : "bg-fg text-white"}`}>
             {t.text}
           </li>
         ))}
@@ -62,7 +62,7 @@ function Caller({ slug, info, mode }: { slug: string; info: Info; mode: "page" |
       <footer className="mt-6 max-w-md text-center text-xs text-muted">
         You are talking to an AI assistant. The conversation is recorded and transcribed so {info.businessName || "the business"} can follow up; ask them to delete it any time.
         <span className="mt-2 flex items-center justify-center gap-1.5">
-          <Logo /> Made with VoiceForge Bharat · voice by ElevenLabs
+          <Logo /> Made with noEffortLabs · voice by ElevenLabs
         </span>
       </footer>
     </div>

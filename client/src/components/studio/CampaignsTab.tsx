@@ -72,9 +72,9 @@ export function CampaignsTab({ agent }: StudioProps) {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
       <section className="card space-y-4 p-5">
-        <h2 className="text-xl font-bold">Call a list</h2>
-        <p className="text-ink-2">Reminders, follow-ups or lead calls. Upload a CSV with a <code className="mono">phone</code> column and an optional <code className="mono">name</code> column; 10-digit numbers are treated as Indian (+91).</p>
-        <p className="flex items-center gap-2 rounded-xl bg-chalk p-3 text-sm">
+        <h2 className="text-xl font-semibold">Call a list</h2>
+        <p className="text-fg-2">Reminders, follow-ups or lead calls. Upload a CSV with a <code className="mono">phone</code> column and an optional <code className="mono">name</code> column; 10-digit numbers are treated as Indian (+91).</p>
+        <p className="flex items-center gap-2 rounded-xl bg-subtle p-3 text-sm">
           <Clock className="size-4" /> Calls only go out between {hours.start}:00 and {hours.end > 12 ? `${hours.end - 12}:00 PM` : `${hours.end}:00`} IST ({getPack(agent.config.pack).label} rules). Later uploads wait for the next morning.
         </p>
         <label className="btn btn-ghost w-fit cursor-pointer">
@@ -84,7 +84,7 @@ export function CampaignsTab({ agent }: StudioProps) {
         {rows.length > 0 && (
           <>
             <p className="font-semibold">{rows.length} people</p>
-            <ul className="max-h-48 overflow-y-auto rounded-xl bg-chalk p-2 text-sm">
+            <ul className="max-h-48 overflow-y-auto rounded-xl bg-subtle p-2 text-sm">
               {rows.slice(0, 50).map((r, i) => (
                 <li key={i} className="mono flex gap-3 px-2 py-0.5">
                   <span>{r.phone}</span>
@@ -103,35 +103,35 @@ export function CampaignsTab({ agent }: StudioProps) {
             </button>
           </>
         )}
-        {msg && <p className="text-sm text-peacock">{msg}</p>}
+        {msg && <p className="text-sm text-ok">{msg}</p>}
         {err && (
-          <p role="alert" className="text-sm text-kumkum">
+          <p role="alert" className="text-sm text-bad">
             {err}
           </p>
         )}
       </section>
 
       <section className="card p-5">
-        <h2 className="text-xl font-bold">Campaigns</h2>
+        <h2 className="text-xl font-semibold">Campaigns</h2>
         {!camps && <p className="mt-3 text-muted">Loading…</p>}
         {camps?.length === 0 && <p className="mt-3 text-muted">No campaigns yet.</p>}
         <ul className="mt-3 space-y-3">
           {camps?.map((c) => {
             const done = c.recipients.filter((r) => ["completed", "failed", "voicemail", "no_response"].includes(r.status)).length;
             return (
-              <li key={c.id} className="rounded-xl bg-chalk p-3">
+              <li key={c.id} className="rounded-xl bg-subtle p-3">
                 <div className="flex items-center gap-2">
                   <p className="font-semibold">{c.name}</p>
                   <span className="ml-auto rounded-full bg-white px-2 py-0.5 text-xs font-semibold capitalize">{c.status.replace(/_/g, " ")}</span>
                 </div>
                 <div className="mt-2 h-2 rounded-full bg-white">
-                  <div className="h-2 rounded-full bg-peacock" style={{ width: `${(done / Math.max(1, c.recipients.length)) * 100}%` }} />
+                  <div className="h-2 rounded-full bg-ok" style={{ width: `${(done / Math.max(1, c.recipients.length)) * 100}%` }} />
                 </div>
                 <p className="mono mt-1 text-muted">
                   {done}/{c.recipients.length} finished{c.scheduledFor ? ` · starts ${new Date(c.scheduledFor).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "short", timeStyle: "short" })}` : ""}
                 </p>
                 <details className="mt-1 text-sm">
-                  <summary className="cursor-pointer text-ink-2">People</summary>
+                  <summary className="cursor-pointer text-fg-2">People</summary>
                   <ul className="mt-1 max-h-40 overflow-y-auto">
                     {c.recipients.map((r) => (
                       <li key={r.phone} className="mono flex gap-3">

@@ -1,136 +1,219 @@
 @import "tailwindcss";
 
-/* VoiceForge Bharat tokens.
-   Ink = indigo-dyed cotton. Marigold = the agent's voice (used sparingly).
-   Peacock = live / passed. Kumkum = flagged only. Chalk = page ground. */
+/* noEffortLabs: quiet monochrome canvas, hairline borders, black pill actions.
+   Colour lives in one place only: the voice orb. */
 @theme {
-  --color-ink: #1e1b4b;
-  --color-ink-2: #3b3770;
-  --color-muted: #6b6890;
-  --color-line: #e3e1f0;
-  --color-chalk: #f7f6fc;
+  --color-fg: #0a0a0a;
+  --color-fg-2: #3f3f46;
+  --color-muted: #71717a;
+  --color-line: #ebebeb;
+  --color-subtle: #f6f6f7;
   --color-paper: #ffffff;
-  --color-marigold: #f59e0b;
-  --color-marigold-soft: #fef3c7;
-  --color-peacock: #0f766e;
-  --color-peacock-soft: #ccfbf1;
-  --color-kumkum: #be123c;
-  --color-kumkum-soft: #ffe4e6;
+  --color-side: #fafafa;
+  --color-accent: #5b4cf0;
+  --color-accent-soft: #f3f2ff;
+  --color-ok: #15803d;
+  --color-ok-soft: #ecfdf3;
+  --color-warn: #b45309;
+  --color-bad: #dc2626;
+  --color-bad-soft: #fef2f2;
 
-  --font-display: "Bricolage Grotesque", "Hind", system-ui, sans-serif;
-  --font-sans: "Hind", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
-
-  --radius-card: 18px;
+  --font-sans: "Inter Variable", "Hind", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Inter Variable", "Hind", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
 }
 
 html,
 body {
-  background: var(--color-chalk);
-  color: var(--color-ink);
+  background: var(--color-paper);
+  color: var(--color-fg);
   font-family: var(--font-sans);
-  font-size: 17px; /* larger base: the owner may be reading on a phone, glasses off */
+  font-size: 15px;
+  font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
 }
 
 h1,
 h2,
 h3 {
-  font-family: var(--font-display);
-  letter-spacing: -0.02em;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+h1 {
+  letter-spacing: -0.035em;
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-marigold);
+  outline: 2px solid var(--color-fg);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 
 .card {
   background: var(--color-paper);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-card);
+  border-radius: 16px;
 }
 
 .btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
+  height: 2.5rem;
   border-radius: 999px;
-  padding: 0.6rem 1.15rem;
-  font-weight: 600;
-  line-height: 1.2;
-  transition: background 0.15s, transform 0.1s;
-}
-.btn:active {
-  transform: translateY(1px);
+  padding: 0 1.05rem;
+  font-size: 0.93rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, opacity 0.15s;
 }
 .btn:disabled {
-  opacity: 0.5;
+  opacity: 0.4;
   cursor: not-allowed;
 }
-.btn-primary {
-  background: var(--color-ink);
-  color: white;
+.btn-primary,
+.btn-accent {
+  background: var(--color-fg);
+  color: #fff;
 }
-.btn-primary:hover:not(:disabled) {
-  background: var(--color-ink-2);
+.btn-primary:hover:not(:disabled),
+.btn-accent:hover:not(:disabled) {
+  background: #27272a;
 }
 .btn-ghost {
-  background: transparent;
-  color: var(--color-ink);
+  background: var(--color-paper);
+  color: var(--color-fg);
   border: 1px solid var(--color-line);
 }
 .btn-ghost:hover:not(:disabled) {
-  background: white;
-}
-.btn-voice {
-  background: var(--color-marigold);
-  color: var(--color-ink);
+  background: var(--color-subtle);
 }
 
 .field {
   width: 100%;
   border: 1px solid var(--color-line);
-  background: white;
+  background: var(--color-paper);
   border-radius: 12px;
-  padding: 0.6rem 0.8rem;
+  padding: 0.55rem 0.8rem;
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 .field:focus {
   outline: none;
-  border-color: var(--color-ink-2);
-  box-shadow: 0 0 0 3px #e0ddff;
+  border-color: var(--color-fg);
+  box-shadow: 0 0 0 3px rgba(10, 10, 10, 0.06);
 }
 .label {
   font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--color-ink-2);
+  font-weight: 500;
+  color: var(--color-fg-2);
 }
 
 .mono {
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
 }
 
-@keyframes petal-breathe {
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.88rem;
+  background: var(--color-paper);
+  transition: background 0.15s, border-color 0.15s;
+}
+.chip:hover {
+  background: var(--color-subtle);
+}
+.chip[aria-pressed="true"] {
+  background: var(--color-fg);
+  border-color: var(--color-fg);
+  color: #fff;
+}
+
+/* ---- Voice orb: a soft gradient sphere that swells with live audio ---- */
+.orb {
+  --o1: #a5b4fc;
+  --o2: #c4b5fd;
+  --o3: #f0abfc;
+  --o4: #7dd3fc;
+  position: relative;
+  border-radius: 999px;
+  transition: transform 0.12s ease-out;
+}
+.orb[data-mode="speaking"] {
+  --o1: #fdba74;
+  --o2: #f9a8d4;
+  --o3: #c4b5fd;
+  --o4: #fde68a;
+}
+.orb[data-mode="listening"] {
+  --o1: #67e8f9;
+  --o2: #a5b4fc;
+  --o3: #86efac;
+  --o4: #c4b5fd;
+}
+.orb-glow,
+.orb-body {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: conic-gradient(from var(--orb-angle, 0deg), var(--o1), var(--o2), var(--o3), var(--o4), var(--o1));
+  animation: orb-spin 14s linear infinite;
+}
+.orb-glow {
+  filter: blur(28px);
+  opacity: 0.55;
+  transform: scale(0.92);
+}
+.orb-body {
+  box-shadow: inset 0 -18px 36px rgba(0, 0, 0, 0.08);
+}
+.orb-body::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 46%), radial-gradient(circle at 70% 80%, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 40%);
+}
+.orb[data-mode="speaking"] .orb-body,
+.orb[data-mode="speaking"] .orb-glow,
+.orb[data-mode="listening"] .orb-body,
+.orb[data-mode="listening"] .orb-glow {
+  animation-duration: 5s;
+}
+@property --orb-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes orb-spin {
+  to {
+    --orb-angle: 360deg;
+  }
+}
+@keyframes orb-breathe {
   0%,
   100% {
-    transform: scale(0.96);
+    transform: scale(0.97);
   }
   50% {
-    transform: scale(1.04);
+    transform: scale(1.02);
   }
 }
-.orb-idle {
-  animation: petal-breathe 3.2s ease-in-out infinite;
+.orb[data-mode="idle"] {
+  animation: orb-breathe 4s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .orb-idle {
-    animation: none;
+  .orb,
+  .orb-glow,
+  .orb-body {
+    animation: none !important;
   }
 }
 
-/* React Flow canvas uses our ground colour */
 .react-flow__background {
-  background: var(--color-chalk);
+  background: var(--color-side);
 }

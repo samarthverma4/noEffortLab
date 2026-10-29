@@ -1,12 +1,11 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
-import "@fontsource/bricolage-grotesque/500.css";
-import "@fontsource/bricolage-grotesque/700.css";
+import "@fontsource-variable/inter";
 import "@fontsource/hind/400.css";
 import "@fontsource/hind/500.css";
 import "@fontsource/hind/600.css";
-import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/geist-mono/400.css";
 import "@xyflow/react/dist/style.css";
 import "./index.css";
 import { I18nProvider } from "./lib/i18n";

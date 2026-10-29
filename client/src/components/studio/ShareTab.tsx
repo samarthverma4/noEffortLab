@@ -9,7 +9,7 @@ function CopyBox({ label, value }: { label: string; value: string }) {
     <div>
       <p className="label">{label}</p>
       <div className="mt-1 flex gap-2">
-        <code className="mono block flex-1 overflow-x-auto whitespace-pre rounded-xl bg-chalk p-3">{value}</code>
+        <code className="mono block flex-1 overflow-x-auto whitespace-pre rounded-xl bg-subtle p-3">{value}</code>
         <button
           className="btn btn-ghost self-start"
           aria-label={`Copy ${label}`}
@@ -19,7 +19,7 @@ function CopyBox({ label, value }: { label: string; value: string }) {
             setTimeout(() => setCopied(false), 1500);
           }}
         >
-          {copied ? <Check className="size-4 text-peacock" /> : <Copy className="size-4" />}
+          {copied ? <Check className="size-4 text-ok" /> : <Copy className="size-4" />}
         </button>
       </div>
     </div>
@@ -34,7 +34,7 @@ export function ShareTab({ agent, setAgent }: StudioProps) {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <section className="card space-y-4 p-5">
-        <h2 className="text-xl font-bold">On the web</h2>
+        <h2 className="text-xl font-semibold">On the web</h2>
         <CopyBox label="Shareable test link" value={link} />
         <a className="btn btn-ghost w-fit" href={link} target="_blank" rel="noreferrer">
           <ExternalLink className="size-4" /> Open the page
@@ -85,27 +85,27 @@ function PhoneSetup({ agent, setAgent }: { agent: AgentRecord; setAgent: (a: Age
 
   return (
     <section className="card space-y-4 p-5">
-      <h2 className="text-xl font-bold">On the phone</h2>
+      <h2 className="text-xl font-semibold">On the phone</h2>
       {mine ? (
-        <div className="rounded-xl bg-peacock-soft p-4 text-peacock">
+        <div className="rounded-xl bg-ok-soft p-4 text-ok">
           <p className="flex items-center gap-2 font-semibold">
             <Phone className="size-4" /> Answering calls on {mine.number}
           </p>
           <p className="text-sm">Calls to this number go to your assistant ({mine.provider}).</p>
         </div>
       ) : (
-        <p className="text-ink-2">Connect a phone number so callers can reach your assistant, and so it can call people back.</p>
+        <p className="text-fg-2">Connect a phone number so callers can reach your assistant, and so it can call people back.</p>
       )}
 
       {numbers && numbers.length > 0 && (
         <ul className="space-y-2">
           {numbers.map((n) => (
-            <li key={n.id} className="flex items-center gap-3 rounded-xl bg-chalk px-3 py-2">
+            <li key={n.id} className="flex items-center gap-3 rounded-xl bg-subtle px-3 py-2">
               <span className="mono flex-1">
                 {n.number} <span className="text-muted">{n.label}</span>
               </span>
               {n.id === agent.phoneNumberId ? (
-                <span className="text-sm text-peacock">Connected</span>
+                <span className="text-sm text-ok">Connected</span>
               ) : (
                 <button className="btn btn-ghost !py-1 text-sm" onClick={() => assign(n.id)}>
                   Use for this assistant
@@ -127,19 +127,19 @@ function PhoneSetup({ agent, setAgent }: { agent: AgentRecord; setAgent: (a: Age
           <p className="label">Have it call you</p>
           <div className="flex gap-2">
             <input className="field" placeholder="+919876543210" aria-label="Number to call" value={to} onChange={(e) => setTo(e.target.value.replace(/[^\d+]/g, ""))} />
-            <button className="btn btn-voice" onClick={call} disabled={calling || to.length < 8}>
+            <button className="btn btn-primary" onClick={call} disabled={calling || to.length < 8}>
               <PhoneOutgoing className="size-4" /> Call
             </button>
           </div>
-          {called && <p className="text-sm text-peacock">{called}</p>}
+          {called && <p className="text-sm text-ok">{called}</p>}
         </div>
       )}
       {err && (
-        <p role="alert" className="text-sm text-kumkum">
+        <p role="alert" className="text-sm text-bad">
           {err}
         </p>
       )}
-      <details className="text-sm text-ink-2">
+      <details className="text-sm text-fg-2">
         <summary className="cursor-pointer font-semibold">No number yet?</summary>
         <p className="mt-2">
           Use “Simulate a phone call” in Talk & tweak: it runs the same assistant with phone settings and the call shows up in Calls marked as a phone test. For an Indian +91 number, connect an Exotel virtual number here (ElevenLabs supports Exotel natively); KYC usually takes 1–3 working days.
@@ -173,7 +173,7 @@ function AddNumber({ onDone }: { onDone: () => void }) {
     <div className="space-y-2 rounded-xl border border-line p-3">
       <div className="flex gap-2">
         {(["twilio", "exotel"] as const).map((p) => (
-          <button key={p} aria-pressed={provider === p} onClick={() => setProvider(p)} className={`rounded-full border px-3 py-1 text-sm capitalize ${provider === p ? "border-ink bg-ink text-white" : "border-line"}`}>
+          <button key={p} aria-pressed={provider === p} onClick={() => setProvider(p)} className={`rounded-full border px-3 py-1 text-sm capitalize ${provider === p ? "border-fg bg-fg text-white" : "border-line"}`}>
             {p === "exotel" ? "Exotel (India +91)" : "Twilio"}
           </button>
         ))}
@@ -194,7 +194,7 @@ function AddNumber({ onDone }: { onDone: () => void }) {
           {field("apiSubdomain", "API subdomain (api.exotel.com or api.in.exotel.com)")}
         </>
       )}
-      <p className="text-xs text-muted">These go straight to ElevenLabs and are not stored by VoiceForge.</p>
+      <p className="text-xs text-muted">These go straight to ElevenLabs and are not stored by noEffortLabs.</p>
       <div className="flex gap-2">
         <button className="btn btn-primary" onClick={submit} disabled={busy || !f.phoneNumber}>
           Connect
@@ -203,7 +203,7 @@ function AddNumber({ onDone }: { onDone: () => void }) {
           Cancel
         </button>
       </div>
-      {err && <p className="text-sm text-kumkum">{err}</p>}
+      {err && <p className="text-sm text-bad">{err}</p>}
     </div>
   );
 }

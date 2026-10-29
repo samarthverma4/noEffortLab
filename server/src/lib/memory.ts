@@ -7,7 +7,7 @@ export async function sessionVars(rec: AgentRecord, visitor: string | null, chan
   return {
     caller_name: caller?.name ?? "",
     last_call_summary: caller?.summary ?? "",
-    vf_visitor: visitor ?? "",
-    vf_channel: channel,
+    ne_visitor: visitor ?? "",
+    ne_channel: channel,
   };
 }

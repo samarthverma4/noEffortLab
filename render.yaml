@@ -1,7 +1,7 @@
 # Render blueprint: one web service. Set the secret env vars in the Render dashboard.
 services:
   - type: web
-    name: voiceforge-bharat
+    name: noeffortlabs
     runtime: node
     plan: free
     buildCommand: npm ci --include=dev && npm run build
@@ -18,7 +18,7 @@ services:
         sync: false
       - key: APP_URL
         sync: false
-      - key: VOICEFORGE_TOOL_SECRET
+      - key: NOEFFORT_TOOL_SECRET
         generateValue: true
       - key: CALCOM_API_KEY
         sync: false

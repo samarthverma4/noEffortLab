@@ -38,7 +38,7 @@ export async function runStressTest(rec: AgentRecord, count = 6, onProgress?: (d
         simulationSpecification: {
           simulatedUserConfig: { prompt: { prompt: persona.prompt }, firstMessage: persona.firstMessage, language: persona.language },
           toolMockConfig: TOOL_MOCKS,
-          dynamicVariables: { caller_name: "", last_call_summary: "", vf_channel: "test" },
+          dynamicVariables: { caller_name: "", last_call_summary: "", ne_channel: "test" },
         },
         extraEvaluationCriteria: [{ id: "persona_expectation", name: "Handled this caller", conversationGoalPrompt: persona.expectation }],
         newTurnsLimit: 12,

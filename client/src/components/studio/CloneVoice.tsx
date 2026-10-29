@@ -65,10 +65,10 @@ export function CloneVoice({ onCloned }: { onCloned: (voiceId: string, name: str
 
   return (
     <div className="rounded-2xl border-2 border-dashed border-line p-4">
-      <h3 className="flex items-center gap-2 text-lg font-bold">
-        <ShieldCheck className="size-5 text-peacock" /> Use your own brand voice
+      <h3 className="flex items-center gap-2 text-lg font-semibold">
+        <ShieldCheck className="size-5 text-ok" /> Use your own brand voice
       </h3>
-      <p className="mt-1 text-sm text-ink-2">Only clone a voice you own or have written permission to use. Never a celebrity or public figure. The speaker must record the consent sentence themselves.</p>
+      <p className="mt-1 text-sm text-fg-2">Only clone a voice you own or have written permission to use. Never a celebrity or public figure. The speaker must record the consent sentence themselves.</p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <input className="field" placeholder="Speaker's full name" aria-label="Speaker's full name" value={speaker} onChange={(e) => setSpeaker(e.target.value)} />
         <input className="field" placeholder="Voice name, e.g. Meera Clinic Voice" aria-label="Voice name" value={voiceName} onChange={(e) => setVoiceName(e.target.value)} />
@@ -79,12 +79,12 @@ export function CloneVoice({ onCloned }: { onCloned: (voiceId: string, name: str
       </label>
 
       <ol className="mt-4 space-y-3">
-        <li className="rounded-xl bg-chalk p-3">
+        <li className="rounded-xl bg-subtle p-3">
           <p className="font-semibold">1. Voice samples (1–3 minutes total works best)</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {recording === "sample" ? (
               <button className="btn btn-ghost !py-1.5 text-sm" onClick={() => rec.current?.stop()}>
-                <Square className="size-4 text-kumkum" /> Stop
+                <Square className="size-4 text-bad" /> Stop
               </button>
             ) : (
               <button className="btn btn-ghost !py-1.5 text-sm" onClick={() => record("sample")} disabled={!!recording}>
@@ -98,7 +98,7 @@ export function CloneVoice({ onCloned }: { onCloned: (voiceId: string, name: str
             <span className="self-center text-sm text-muted">{samples.length} added</span>
           </div>
         </li>
-        <li className="rounded-xl bg-chalk p-3">
+        <li className="rounded-xl bg-subtle p-3">
           <p className="font-semibold">2. The speaker reads this sentence aloud</p>
           {sentence ? (
             <p className="mt-2 rounded-lg bg-white p-3 font-display text-lg">“{sentence}”</p>
@@ -111,14 +111,14 @@ export function CloneVoice({ onCloned }: { onCloned: (voiceId: string, name: str
             <div className="mt-2 flex items-center gap-2">
               {recording === "consent" ? (
                 <button className="btn btn-ghost !py-1.5 text-sm" onClick={() => rec.current?.stop()}>
-                  <Square className="size-4 text-kumkum" /> Stop
+                  <Square className="size-4 text-bad" /> Stop
                 </button>
               ) : (
                 <button className="btn btn-ghost !py-1.5 text-sm" onClick={() => record("consent")} disabled={!!recording}>
                   <Mic className="size-4" /> {consent ? "Record again" : "Record consent"}
                 </button>
               )}
-              {consent && <span className="text-sm text-peacock">Recorded</span>}
+              {consent && <span className="text-sm text-ok">Recorded</span>}
             </div>
           )}
         </li>
@@ -127,7 +127,7 @@ export function CloneVoice({ onCloned }: { onCloned: (voiceId: string, name: str
         {busy ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />} {busy ? "Checking consent and cloning…" : "Check consent and create voice"}
       </button>
       {err && (
-        <p role="alert" className="mt-2 text-sm text-kumkum">
+        <p role="alert" className="mt-2 text-sm text-bad">
           {err}
         </p>
       )}

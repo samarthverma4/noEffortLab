@@ -39,7 +39,7 @@ if (existsSync(clientDist)) {
 const port = Number(process.env.API_PORT || process.env.PORT || 8787);
 await connectStore();
 app.listen(port, () => {
-  console.log(`VoiceForge Bharat API on :${port} (store: ${storeBackend()}, public URL: ${env.appUrl})`);
+  console.log(`noEffortLabs API on :${port} (store: ${storeBackend()}, public URL: ${env.appUrl})`);
   if (env.hasEleven && isPublicUrl())
     ensurePostCallWebhook()
       .then((id) => id && console.log(`Post-call webhook ready (${id})`))

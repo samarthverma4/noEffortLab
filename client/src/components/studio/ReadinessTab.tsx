@@ -54,14 +54,14 @@ export function ReadinessTab({ agent, setAgent }: StudioProps) {
   };
 
   const score = report?.score ?? null;
-  const tone = score == null ? "text-muted" : score >= 80 ? "text-peacock" : score >= 60 ? "text-marigold" : "text-kumkum";
+  const tone = score == null ? "text-muted" : score >= 80 ? "text-ok" : score >= 60 ? "text-warn" : "text-bad";
 
   return (
     <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
       <section className="card self-start p-5 text-center">
         <p className="text-sm font-semibold text-muted">Readiness</p>
-        <p className={`font-display text-7xl font-bold ${tone}`}>{score != null ? `${score}%` : "–"}</p>
-        <p className="mt-2 text-ink-2">
+        <p className={`font-display text-7xl font-semibold ${tone}`}>{score != null ? `${score}%` : "–"}</p>
+        <p className="mt-2 text-fg-2">
           {score == null
             ? "Six pretend callers (an angry patient, a confused elderly caller, a fast Hinglish speaker, someone trying to trick it…) call your assistant. You see what went wrong before real callers do."
             : score >= 80
@@ -74,7 +74,7 @@ export function ReadinessTab({ agent, setAgent }: StudioProps) {
         </button>
         {report && <p className="mono mt-3 text-muted">Last run {new Date(report.at).toLocaleString("en-IN")}</p>}
         {err && (
-          <p role="alert" className="mt-3 text-sm text-kumkum">
+          <p role="alert" className="mt-3 text-sm text-bad">
             {err}
           </p>
         )}
@@ -83,22 +83,22 @@ export function ReadinessTab({ agent, setAgent }: StudioProps) {
       <div className="space-y-6">
         {report && report.fixes.length > 0 && (
           <section className="card p-5">
-            <h2 className="text-xl font-bold">One-click fixes</h2>
+            <h2 className="text-xl font-semibold">One-click fixes</h2>
             <ul className="mt-3 space-y-2">
               {report.fixes.map((f) => {
                 const instruction = (f.patch as { instruction?: string })?.instruction ?? f.title;
                 return (
-                  <li key={f.id} className="flex flex-wrap items-center gap-3 rounded-xl bg-chalk p-3">
+                  <li key={f.id} className="flex flex-wrap items-center gap-3 rounded-xl bg-subtle p-3">
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold">{f.title}</p>
                       <p className="text-sm text-muted">{f.why}</p>
                     </div>
                     {applied.includes(f.id) ? (
-                      <span className="flex items-center gap-1 text-peacock">
+                      <span className="flex items-center gap-1 text-ok">
                         <Check className="size-4" /> Applied
                       </span>
                     ) : (
-                      <button className="btn btn-voice !py-1.5 text-sm" disabled={!!fixing} onClick={() => applyFix(f.id, instruction)}>
+                      <button className="btn btn-primary !py-1.5 text-sm" disabled={!!fixing} onClick={() => applyFix(f.id, instruction)}>
                         {fixing === f.id ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />} Fix it
                       </button>
                     )}
@@ -106,7 +106,7 @@ export function ReadinessTab({ agent, setAgent }: StudioProps) {
                 );
               })}
             </ul>
-            {applied.length > 0 && <p className="mt-3 text-sm text-ink-2">Fixes are live. Run the test again to see the new score.</p>}
+            {applied.length > 0 && <p className="mt-3 text-sm text-fg-2">Fixes are live. Run the test again to see the new score.</p>}
           </section>
         )}
         {report && (
@@ -114,7 +114,7 @@ export function ReadinessTab({ agent, setAgent }: StudioProps) {
             {report.results.map((r) => (
               <details key={r.persona.id} className="card group p-4">
                 <summary className="flex cursor-pointer list-none items-center gap-3">
-                  <span className={`grid size-8 place-items-center rounded-full ${r.passed ? "bg-peacock-soft text-peacock" : "bg-kumkum-soft text-kumkum"}`}>{r.passed ? <Check className="size-4" /> : <X className="size-4" />}</span>
+                  <span className={`grid size-8 place-items-center rounded-full ${r.passed ? "bg-ok-soft text-ok" : "bg-bad-soft text-bad"}`}>{r.passed ? <Check className="size-4" /> : <X className="size-4" />}</span>
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">{r.persona.name}</p>
                     <p className="truncate text-sm text-muted">{r.persona.description}</p>
@@ -128,7 +128,7 @@ export function ReadinessTab({ agent, setAgent }: StudioProps) {
                     {r.persona.expectation}
                   </p>
                   {r.failures.length > 0 && (
-                    <ul className="list-disc space-y-1 pl-5 text-sm text-kumkum">
+                    <ul className="list-disc space-y-1 pl-5 text-sm text-bad">
                       {r.failures.map((f) => (
                         <li key={f}>{f}</li>
                       ))}
@@ -136,7 +136,7 @@ export function ReadinessTab({ agent, setAgent }: StudioProps) {
                   )}
                   <ol className="max-h-72 space-y-1.5 overflow-y-auto text-sm">
                     {r.transcript.map((t, i) => (
-                      <li key={i} className={`rounded-lg px-3 py-1.5 ${t.role === "agent" ? "bg-marigold-soft" : "bg-chalk"}`}>
+                      <li key={i} className={`rounded-lg px-3 py-1.5 ${t.role === "agent" ? "bg-subtle" : "bg-fg text-white"}`}>
                         <span className="font-semibold">{t.role === "agent" ? "Assistant" : "Caller"}: </span>
                         {t.message}
                       </li>

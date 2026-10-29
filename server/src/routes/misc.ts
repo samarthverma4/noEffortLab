@@ -46,7 +46,7 @@ misc.get("/phone-numbers", h(async (_req, res) => {
 misc.post("/phone-numbers", h(async (req, res) => {
   const b = req.body ?? {};
   if (!/^\+[1-9]\d{7,14}$/.test(String(b.phoneNumber ?? ""))) throw bad("Number must include the country code, e.g. +14155550123 or +918047xxxxxx");
-  const label = String(b.label || "VoiceForge number");
+  const label = String(b.label || "noEffortLabs number");
   const r =
     b.provider === "exotel"
       ? await eleven().conversationalAi.phoneNumbers.create({

@@ -1,5 +1,5 @@
 {
-  "name": "voiceforge-bharat",
+  "name": "noeffortlabs",
   "private": true,
   "workspaces": ["server", "client"],
   "scripts": {

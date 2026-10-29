@@ -5,10 +5,10 @@ import { BRIEF_MAX } from "./schema.js";
 // The "Architect": an ElevenAgent that interviews the owner by voice (English, Hindi or
 // Hinglish) and hands the brief to the browser through the client tool `submit_brief`.
 
-const VERSION = "architect-v3";
+const VERSION = "architect-v4";
 
 const PROMPT = `# Personality
-You are Saathi, the friendly setup guide of VoiceForge Bharat. You help shop owners, clinics, NGOs and small businesses in India create their own AI phone assistant just by talking. You are warm, patient and never technical.
+You are Saathi, the friendly setup guide of noEffortLabs. You help shop owners, clinics, NGOs and small businesses in India create their own AI phone assistant just by talking. You are warm, patient and never technical.
 
 # Goal
 Interview the owner in at most six short questions, one at a time, then call submit_brief.
@@ -62,7 +62,7 @@ export async function architectAgentId(): Promise<string> {
     languagePresets: { hi: { overrides: { agent: { language: "hi" } } } },
   };
   // SDK types the create body with output models; the wire shape is identical.
-  const body = { name: "VoiceForge Architect (Saathi)", tags: ["voiceforge-bharat", "architect"], conversationConfig } as unknown as Parameters<
+  const body = { name: "noEffortLabs Architect (Saathi)", tags: ["noeffortlabs", "architect"], conversationConfig } as unknown as Parameters<
     ReturnType<typeof eleven>["conversationalAi"]["agents"]["create"]
   >[0];
   let id = saved?.id;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ConversationProvider } from "@elevenlabs/react";
-import { Mic, Square, ArrowRight, Check, Loader2 } from "lucide-react";
+import { Mic, Square, ArrowUp, Check, Loader2, Home, CalendarDays, Headphones, Handshake, Wallet, type LucideIcon } from "lucide-react";
 import { api, type AgentRecord } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { useVoiceSession } from "../lib/useVoiceSession";
@@ -9,6 +9,8 @@ import { Orb } from "../components/Orb";
 import { SampleButton } from "./Agents";
 import { STARTERS, EXAMPLE_PROMPTS } from "../../../server/src/lib/packs";
 import { BRIEF_MAX } from "../../../server/src/lib/schema";
+
+const STARTER_ICONS: Record<string, LucideIcon> = { lead_generation: Home, appointments: CalendarDays, support: Headphones, negotiation: Handshake, collections: Wallet };
 
 export function Create() {
   const { t, lang } = useI18n();
@@ -19,7 +21,7 @@ export function Create() {
   const [error, setError] = useState<string | null>(null);
 
   const build = async (text = brief) => {
-    if (text.trim().length < 10) return setError("Add a little more detail: what the assistant should do, and for which business.");
+    if (text.trim().length < 10) return setError("Add a little more detail: what the agent should do, and for which business.");
     setError(null);
     setBuilding(true);
     setStep(0);
@@ -37,14 +39,14 @@ export function Create() {
 
   if (building)
     return (
-      <section className="mx-auto flex max-w-xl flex-col items-center py-16 text-center">
-        <Orb size={180} active={false} speaking={false} />
-        <h1 className="mt-6 text-3xl font-bold">{brief.length > 80 ? `${brief.slice(0, 80)}…` : brief}</h1>
-        <ol className="mt-8 w-full space-y-3 text-left" aria-live="polite">
+      <section className="mx-auto flex max-w-md flex-col items-center py-16 text-center">
+        <Orb size={160} active={false} speaking={false} />
+        <p className="mt-8 line-clamp-2 text-fg-2">{brief}</p>
+        <ol className="mt-6 w-full space-y-1 text-left" aria-live="polite">
           {t.building.map((label, i) => (
-            <li key={label} className={`flex items-center gap-3 rounded-xl px-4 py-3 ${i <= step ? "bg-white" : "opacity-50"}`}>
-              {i < step ? <Check className="size-5 text-peacock" /> : i === step ? <Loader2 className="size-5 animate-spin text-marigold" /> : <span className="size-5" />}
-              <span className="font-medium">{label}</span>
+            <li key={label} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 ${i <= step ? "" : "opacity-40"}`}>
+              {i < step ? <Check className="size-4 text-ok" /> : i === step ? <Loader2 className="size-4 animate-spin" /> : <span className="size-4" />}
+              <span>{label}</span>
             </li>
           ))}
         </ol>
@@ -52,70 +54,67 @@ export function Create() {
     );
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1.35fr_1fr] lg:gap-12">
-      <section>
-        <p className="text-sm font-semibold uppercase tracking-widest text-marigold">{t.tagline}</p>
-        <h1 className="mt-3 text-4xl font-bold leading-[1.05] sm:text-5xl">{t.heroTitle}</h1>
-        <p className="mt-4 max-w-xl text-lg text-ink-2">{t.heroSub}</p>
-
-        <form
-          className="card mt-8 p-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            build();
-          }}
-        >
-          <label htmlFor="brief" className="sr-only">
-            Describe your assistant
-          </label>
-          <textarea
-            id="brief"
-            value={brief}
-            onChange={(e) => setBrief(e.target.value.slice(0, BRIEF_MAX))}
-            placeholder={t.briefPlaceholder}
-            rows={5}
-            className="w-full resize-none bg-transparent text-lg leading-relaxed outline-none placeholder:text-muted/70"
-          />
-          <div className="mt-2 flex flex-wrap items-center gap-3">
-            <SpeakBrief lang={lang} onText={(txt) => setBrief((b) => (b ? `${b} ${txt}` : txt).slice(0, BRIEF_MAX))} />
-            <span className={`mono ml-auto ${brief.length > BRIEF_MAX - 50 ? "text-kumkum" : "text-muted"}`}>
-              {brief.length}/{BRIEF_MAX}
-            </span>
-            <button className="btn btn-primary" disabled={brief.trim().length < 10}>
-              {t.build} <ArrowRight className="size-4" />
-            </button>
-          </div>
-          {error && (
-            <p role="alert" className="mt-3 rounded-lg bg-kumkum-soft px-3 py-2 text-sm text-kumkum">
-              {error}
-            </p>
-          )}
-        </form>
-
-        <h2 className="mt-8 text-sm font-semibold text-muted">{t.startWith}</h2>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {STARTERS.map((s) => (
-            <button key={s.id} type="button" onClick={() => setBrief(s.prompt)} className="rounded-full border border-line bg-white px-4 py-2 text-left font-semibold hover:border-ink-2">
-              <span aria-hidden="true">{s.emoji}</span> {lang === "hi" ? s.labelHi : s.label}
-            </button>
-          ))}
-        </div>
-        <h2 className="mt-6 text-sm font-semibold text-muted">{t.tryExample}</h2>
-        <ul className="mt-2 space-y-1">
-          {EXAMPLE_PROMPTS.map((p) => (
-            <li key={p}>
-              <button type="button" onClick={() => setBrief(p)} className="text-left text-ink-2 underline decoration-line underline-offset-4 hover:decoration-marigold">
-                {p}
-              </button>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-line pt-5 text-sm text-muted">
-          Just looking around? <SampleButton />
-        </div>
+    <div className="mx-auto max-w-3xl">
+      <section className="pt-4 text-center sm:pt-10">
+        <p className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-sm text-fg-2">
+          <span className="size-1.5 rounded-full bg-ok" aria-hidden="true" /> {t.tagline}
+        </p>
+        <h1 className="mt-5 text-balance text-4xl sm:text-[3.4rem] sm:leading-[1.05]">{t.heroTitle}</h1>
+        <p className="mx-auto mt-4 max-w-xl text-balance text-[1.05rem] text-muted">{t.heroSub}</p>
       </section>
 
-      <aside className="card flex flex-col items-center self-start p-6 text-center lg:sticky lg:top-24">
+      <form
+        className="card mt-8 p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] focus-within:border-fg/30"
+        onSubmit={(e) => {
+          e.preventDefault();
+          build();
+        }}
+      >
+        <label htmlFor="brief" className="sr-only">
+          Describe your agent
+        </label>
+        <textarea
+          id="brief"
+          value={brief}
+          onChange={(e) => setBrief(e.target.value.slice(0, BRIEF_MAX))}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) build();
+          }}
+          placeholder={t.briefPlaceholder}
+          rows={4}
+          className="w-full resize-none bg-transparent px-2 py-1.5 text-[1.02rem] leading-relaxed outline-none placeholder:text-muted/80"
+        />
+        <div className="flex flex-wrap items-center gap-2 px-1">
+          <SpeakBrief lang={lang} onText={(txt) => setBrief((b) => (b ? `${b} ${txt}` : txt).slice(0, BRIEF_MAX))} />
+          <span className={`mono ml-auto ${brief.length > BRIEF_MAX - 50 ? "text-bad" : "text-muted"}`}>
+            {brief.length}/{BRIEF_MAX}
+          </span>
+          <button className="btn btn-primary !pr-3" disabled={brief.trim().length < 10}>
+            {t.build}
+            <span className="grid size-6 place-items-center rounded-full bg-white/15">
+              <ArrowUp className="size-3.5" />
+            </span>
+          </button>
+        </div>
+        {error && (
+          <p role="alert" className="mx-1 mt-3 rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad">
+            {error}
+          </p>
+        )}
+      </form>
+
+      <div className="mt-4 flex flex-wrap justify-center gap-2" aria-label={t.startWith}>
+        {STARTERS.map((s) => {
+          const Icon = STARTER_ICONS[s.id] ?? Home;
+          return (
+            <button key={s.id} type="button" className="chip" aria-pressed={brief === s.prompt} onClick={() => setBrief(s.prompt)}>
+              <Icon className="size-3.5" /> {lang === "hi" ? s.labelHi : s.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-10 grid gap-4 sm:grid-cols-2">
         <ConversationProvider>
           <Saathi
             onBrief={(b) => {
@@ -124,7 +123,22 @@ export function Create() {
             }}
           />
         </ConversationProvider>
-      </aside>
+        <section className="card flex flex-col p-5">
+          <h2 className="text-[1.05rem]">{t.tryExample}</h2>
+          <ul className="mt-2 divide-y divide-line">
+            {EXAMPLE_PROMPTS.map((p) => (
+              <li key={p}>
+                <button type="button" onClick={() => setBrief(p)} className="w-full py-2.5 text-left text-sm text-fg-2 hover:text-fg">
+                  {p}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-auto flex flex-wrap items-center gap-2 pt-3 text-sm text-muted">
+            <SampleButton />
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
@@ -151,41 +165,44 @@ function Saathi({ onBrief }: { onBrief: (brief: string) => void }) {
   const last = v.turns.slice(-3);
 
   return (
-    <>
-      <h2 className="text-2xl font-bold">{t.orTalk}</h2>
-      <p className="mt-1 text-ink-2">{t.saathiHint}</p>
-      <div className="my-4">
-        <Orb size={200} active={v.status === "connected"} speaking={v.isSpeaking} getInput={v.getInput} getOutput={v.getOutput} />
+    <section className="card flex flex-col p-5">
+      <div className="flex items-center gap-4">
+        <Orb size={56} active={v.status === "connected"} speaking={v.isSpeaking} getInput={v.getInput} getOutput={v.getOutput} />
+        <div className="min-w-0">
+          <h2 className="text-[1.05rem]">{t.orTalk}</h2>
+          <p className="text-sm text-muted">{t.saathiHint}</p>
+        </div>
       </div>
-      {live ? (
-        <button className="btn btn-ghost" onClick={() => v.stop()}>
-          <Square className="size-4" /> {t.endCall}
-        </button>
-      ) : (
-        <button
-          className="btn btn-voice text-lg"
-          onClick={() => {
-            done.current = false;
-            v.start(() => api("/architect/session"));
-          }}
-        >
-          <Mic className="size-5" /> {t.talkToSaathi}
-        </button>
-      )}
-      {v.error && (
-        <p role="alert" className="mt-3 text-sm text-kumkum">
-          {v.error}
-        </p>
-      )}
-      <ul className="mt-5 w-full space-y-2 text-left" aria-live="polite">
+      <ul className="mt-3 space-y-1.5" aria-live="polite">
         {last.map((turn) => (
-          <li key={turn.id} className={`rounded-xl px-3 py-2 text-sm ${turn.role === "agent" ? "bg-marigold-soft" : "bg-chalk"}`}>
-            <span className="font-semibold">{turn.role === "agent" ? "Saathi" : "You"}: </span>
+          <li key={turn.id} className={`rounded-xl px-3 py-2 text-sm ${turn.role === "agent" ? "bg-subtle" : "ml-6 bg-fg text-white"}`}>
             {turn.text}
           </li>
         ))}
       </ul>
-    </>
+      {v.error && (
+        <p role="alert" className="mt-3 text-sm text-bad">
+          {v.error}
+        </p>
+      )}
+      <div className="mt-auto pt-4">
+        {live ? (
+          <button className="btn btn-ghost" onClick={() => v.stop()}>
+            <Square className="size-3.5" /> {t.endCall}
+          </button>
+        ) : (
+          <button
+            className="btn btn-primary"
+            onClick={() => {
+              done.current = false;
+              v.start(() => api("/architect/session"));
+            }}
+          >
+            <Mic className="size-4" /> {t.talkToSaathi}
+          </button>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -228,15 +245,15 @@ function SpeakBrief({ onText, lang }: { onText: (t: string) => void; lang: strin
   return (
     <span className="flex items-center gap-2">
       {rec ? (
-        <button type="button" className="btn btn-ghost !py-1.5 text-sm" onClick={() => (rec.stop(), setRec(null))}>
-          <Square className="size-4 text-kumkum" /> Stop recording
+        <button type="button" className="btn btn-ghost !h-9 text-sm" onClick={() => (rec.stop(), setRec(null))}>
+          <Square className="size-3.5 text-bad" /> Stop
         </button>
       ) : (
-        <button type="button" className="btn btn-ghost !py-1.5 text-sm" onClick={start} disabled={busy}>
-          {busy ? <Loader2 className="size-4 animate-spin" /> : <Mic className="size-4" />} {busy ? "Writing it down…" : "Dictate"}
+        <button type="button" className="btn btn-ghost !h-9 text-sm" onClick={start} disabled={busy} aria-label="Dictate your description">
+          {busy ? <Loader2 className="size-4 animate-spin" /> : <Mic className="size-4" />} {busy ? "Transcribing…" : "Dictate"}
         </button>
       )}
-      {err && <span className="text-sm text-kumkum">{err}</span>}
+      {err && <span className="text-sm text-bad">{err}</span>}
     </span>
   );
 }

@@ -87,7 +87,7 @@ function toolUrl(ctx: CompileContext, path: string) {
 }
 
 function webhookTools(c: AgentConfig, ctx: CompileContext): ElevenLabs.PromptAgentApiModelInputToolsItem[] {
-  const headers = { "x-voiceforge-secret": ctx.toolSecret };
+  const headers = { "x-noeffort-secret": ctx.toolSecret };
   const out: ElevenLabs.PromptAgentApiModelInputToolsItem[] = [];
   const str = (description: string) => ({ type: "string" as const, description });
   for (const t of c.tools.filter((t) => t.enabled)) {
@@ -240,7 +240,7 @@ export function compile(c: AgentConfig, ctx: CompileContext) {
     overrides: { enableConversationInitiationClientDataFromWebhook: c.memory },
     workspaceOverrides: {
       conversationInitiationClientDataWebhook: c.memory
-        ? { url: `${ctx.appUrl}/api/webhooks/init?agent=${encodeURIComponent(ctx.agentKey)}`, requestHeaders: { "x-voiceforge-secret": ctx.toolSecret } }
+        ? { url: `${ctx.appUrl}/api/webhooks/init?agent=${encodeURIComponent(ctx.agentKey)}`, requestHeaders: { "x-noeffort-secret": ctx.toolSecret } }
         : undefined,
       webhooks: ctx.postCallWebhookId ? { postCallWebhookId: ctx.postCallWebhookId } : undefined,
     },

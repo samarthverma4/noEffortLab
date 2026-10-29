@@ -81,9 +81,9 @@ export function VoicePicker({ draft, set }: FormProps) {
 
   return (
     <div className="grid gap-5">
-      <div className="flex flex-wrap items-center gap-3 rounded-xl bg-chalk p-3">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl bg-subtle p-3">
         <span className="text-sm text-muted">Current voice</span>
-        <span className="font-display text-lg font-bold">{draft.voice.name || "Voice"}</span>
+        <span className="font-display text-lg font-semibold">{draft.voice.name || "Voice"}</span>
         <button className="btn btn-ghost ml-auto !py-1.5 text-sm" onClick={() => setShowClone((s) => !s)}>
           <Mic className="size-4" /> Use my own voice
         </button>
@@ -94,7 +94,7 @@ export function VoicePicker({ draft, set }: FormProps) {
         <legend className="label mb-2">How it speaks</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {MODELS.map(([id, title, body]) => (
-            <label key={id} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${draft.voice.model === id ? "border-ink" : "border-line"}`}>
+            <label key={id} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${draft.voice.model === id ? "border-fg" : "border-line"}`}>
               <input type="radio" name="model" className="mt-1" checked={draft.voice.model === id} onChange={() => set("voice", { ...draft.voice, model: id, expressive: id.startsWith("eleven_v4") ? draft.voice.expressive : false })} />
               <span>
                 <span className="font-semibold">{title}</span>
@@ -112,7 +112,7 @@ export function VoicePicker({ draft, set }: FormProps) {
         </label>
         <label className="mt-3 block max-w-sm">
           <span className="label">Speaking speed: {draft.voice.speed.toFixed(2)}×</span>
-          <input type="range" min={0.7} max={1.2} step={0.05} value={draft.voice.speed} onChange={(e) => set("voice", { ...draft.voice, speed: Number(e.target.value) })} className="w-full accent-[var(--color-ink)]" />
+          <input type="range" min={0.7} max={1.2} step={0.05} value={draft.voice.speed} onChange={(e) => set("voice", { ...draft.voice, speed: Number(e.target.value) })} className="w-full accent-[var(--color-fg)]" />
         </label>
       </fieldset>
 
@@ -149,7 +149,7 @@ export function VoicePicker({ draft, set }: FormProps) {
       </fieldset>
 
       {err && (
-        <p role="alert" className="text-sm text-kumkum">
+        <p role="alert" className="text-sm text-bad">
           {err}
         </p>
       )}
@@ -159,8 +159,8 @@ export function VoicePicker({ draft, set }: FormProps) {
         {voices?.map((v) => {
           const current = draft.voice.id === v.id || draft.voice.name === v.name;
           return (
-            <li key={v.id} className={`flex items-center gap-3 rounded-xl border p-3 ${current ? "border-marigold bg-marigold-soft" : "border-line"}`}>
-              <button className="grid size-10 shrink-0 place-items-center rounded-full bg-ink text-white" aria-label={`Play ${v.name}`} onClick={() => preview(v)}>
+            <li key={v.id} className={`flex items-center gap-3 rounded-xl border p-3 ${current ? "border-fg bg-subtle" : "border-line"}`}>
+              <button className="grid size-10 shrink-0 place-items-center rounded-full bg-fg text-white" aria-label={`Play ${v.name}`} onClick={() => preview(v)}>
                 {playing === v.id ? <Square className="size-4" /> : <Play className="size-4" />}
               </button>
               <div className="min-w-0 flex-1">
@@ -168,7 +168,7 @@ export function VoicePicker({ draft, set }: FormProps) {
                 <p className="truncate text-sm capitalize text-muted">{[v.gender, v.age?.replace("_", " "), v.accent, v.description].filter(Boolean).join(" · ")}</p>
               </div>
               {current ? (
-                <Check className="size-5 text-peacock" aria-label="Chosen" />
+                <Check className="size-5 text-ok" aria-label="Chosen" />
               ) : (
                 <button className="btn btn-ghost !px-3 !py-1 text-sm" onClick={() => choose(v)} disabled={adopting === v.id}>
                   {adopting === v.id ? <Loader2 className="size-4 animate-spin" /> : "Choose"}

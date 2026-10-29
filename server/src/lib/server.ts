@@ -5,7 +5,7 @@ import { AgentConfig } from "./schema.js";
 import { errText, syncAgent } from "./eleven.js";
 import { env } from "./env.js";
 
-export const WS_COOKIE = "vf_ws";
+export const WS_COOKIE = "ne_ws";
 
 // Every browser gets a workspace id on first visit ("Try as guest"); data is scoped to it.
 export function workspaceCookie(req: Request, res: Response, next: NextFunction) {
@@ -50,7 +50,7 @@ export async function agentByEleven(elevenAgentId: string) {
   return id ? get<AgentRecord>("agents", id) : null;
 }
 
-export const checkToolSecret = (req: Request) => req.get("x-voiceforge-secret") === env.toolSecret;
+export const checkToolSecret = (req: Request) => req.get("x-noeffort-secret") === env.toolSecret;
 
 // Save a new config: validate, version, push to ElevenLabs. ElevenLabs errors are kept on the
 // record (syncError) instead of failing the save, so the owner never loses an edit.

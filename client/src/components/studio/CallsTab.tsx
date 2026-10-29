@@ -75,7 +75,7 @@ export function CallsTab({ agent }: StudioProps) {
       <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
         <section className="card p-4">
           <div className="flex items-center gap-2">
-            <div role="group" className="flex rounded-full bg-chalk p-0.5 text-sm">
+            <div role="group" className="flex rounded-full bg-subtle p-0.5 text-sm">
               {(["all", "flagged"] as const).map((f) => (
                 <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)} className={`rounded-full px-3 py-1 font-semibold ${filter === f ? "bg-white" : "text-muted"}`}>
                   {f === "all" ? "All calls" : t.flagged}
@@ -86,28 +86,28 @@ export function CallsTab({ agent }: StudioProps) {
               <RefreshCw className={`size-4 ${syncing ? "animate-spin" : ""}`} /> {syncing ? "Checking…" : "Check for new calls"}
             </button>
           </div>
-          {err && <p className="mt-2 text-sm text-kumkum">{err}</p>}
+          {err && <p className="mt-2 text-sm text-bad">{err}</p>}
           <ul className="mt-3 space-y-1.5">
             {!data && <li className="text-muted">Loading…</li>}
             {data && shown.length === 0 && (
-              <li className="rounded-xl bg-chalk p-4 text-muted">{filter === "flagged" ? "Nothing needs your attention." : "No calls yet. Talk to your assistant in Talk & tweak, or share the link."}</li>
+              <li className="rounded-xl bg-subtle p-4 text-muted">{filter === "flagged" ? "Nothing needs your attention." : "No calls yet. Talk to your assistant in Talk & tweak, or share the link."}</li>
             )}
             {shown.map((c) => {
               const Icon = CHANNEL_ICON[c.channel] ?? Globe;
               return (
                 <li key={c.id}>
-                  <button onClick={() => setParams({ tab: "calls", call: c.id })} className={`flex w-full items-start gap-3 rounded-xl p-3 text-left ${selectedId === c.id ? "bg-marigold-soft" : "hover:bg-chalk"}`}>
+                  <button onClick={() => setParams({ tab: "calls", call: c.id })} className={`flex w-full items-start gap-3 rounded-xl p-3 text-left ${selectedId === c.id ? "bg-subtle" : "hover:bg-subtle"}`}>
                     <Icon className="mt-1 size-4 shrink-0 text-muted" aria-label={c.channel} />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
                         <span className="font-semibold">{String(c.data.caller_name || "Caller")}</span>
                         <span className="mono text-muted">{new Date(c.startedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>
                       </span>
-                      <span className="line-clamp-2 text-sm text-ink-2">{c.summary || "No summary yet."}</span>
+                      <span className="line-clamp-2 text-sm text-fg-2">{c.summary || "No summary yet."}</span>
                     </span>
                     <span className="flex flex-col items-end gap-1">
                       <Outcome outcome={c.outcome} />
-                      {c.needsAttention && <Flag className="size-4 text-kumkum" aria-label={t.flagged} />}
+                      {c.needsAttention && <Flag className="size-4 text-bad" aria-label={t.flagged} />}
                     </span>
                   </button>
                 </li>
@@ -122,7 +122,7 @@ export function CallsTab({ agent }: StudioProps) {
           ) : (
             <div className="space-y-4">
               {selected.needsAttention && (
-                <p className="flex items-start gap-2 rounded-xl bg-kumkum-soft p-3 text-kumkum">
+                <p className="flex items-start gap-2 rounded-xl bg-bad-soft p-3 text-bad">
                   <Flag className="mt-0.5 size-4 shrink-0" /> {selected.attentionReason || t.flagged}
                 </p>
               )}
@@ -132,7 +132,7 @@ export function CallsTab({ agent }: StudioProps) {
                 <span>· {selected.sentiment}</span>
                 {selected.language && <span>· {langName(selected.language)}</span>}
                 <span>· {selected.channel}</span>
-                <button className="ml-auto p-1.5 hover:text-kumkum" aria-label="Delete call" onClick={() => del(selected)}>
+                <button className="ml-auto p-1.5 hover:text-bad" aria-label="Delete call" onClick={() => del(selected)}>
                   <Trash2 className="size-4" />
                 </button>
               </div>
@@ -142,7 +142,7 @@ export function CallsTab({ agent }: StudioProps) {
                   {Object.entries(selected.data)
                     .filter(([k, v]) => v !== null && v !== "" && !["needs_attention", "outcome", "language_used"].includes(k))
                     .map(([k, v]) => (
-                      <div key={k} className="rounded-lg bg-chalk px-3 py-2">
+                      <div key={k} className="rounded-lg bg-subtle px-3 py-2">
                         <dt className="text-xs capitalize text-muted">{k.replace(/_/g, " ")}</dt>
                         <dd className="font-semibold">{String(v)}</dd>
                       </div>
@@ -153,7 +153,7 @@ export function CallsTab({ agent }: StudioProps) {
                 <ul className="space-y-1 text-sm">
                   {selected.evaluation.map((e) => (
                     <li key={e.id} title={e.rationale} className="flex items-center gap-2">
-                      <span className={`size-2 rounded-full ${e.result === "success" ? "bg-peacock" : e.result === "failure" ? "bg-kumkum" : "bg-line"}`} />
+                      <span className={`size-2 rounded-full ${e.result === "success" ? "bg-ok" : e.result === "failure" ? "bg-bad" : "bg-line"}`} />
                       {e.name}
                     </li>
                   ))}
@@ -161,7 +161,7 @@ export function CallsTab({ agent }: StudioProps) {
               )}
               <ol className="max-h-96 space-y-1.5 overflow-y-auto border-t border-line pt-3 text-sm">
                 {selected.transcript.map((turn, i) => (
-                  <li key={i} className={`rounded-lg px-3 py-1.5 ${turn.role === "agent" ? "bg-marigold-soft" : "bg-chalk"}`}>
+                  <li key={i} className={`rounded-lg px-3 py-1.5 ${turn.role === "agent" ? "bg-subtle" : "bg-fg text-white"}`}>
                     <span className="font-semibold">{turn.role === "agent" ? "Assistant" : "Caller"}: </span>
                     {turn.message}
                     {turn.tool && <span className="mono ml-2 text-muted">[{turn.tool}]</span>}
@@ -175,8 +175,8 @@ export function CallsTab({ agent }: StudioProps) {
 
       {data && data.bookings.length > 0 && (
         <section className="card p-5">
-          <h2 className="flex items-center gap-2 text-xl font-bold">
-            <CalendarCheck className="size-5 text-peacock" /> Bookings
+          <h2 className="flex items-center gap-2 text-xl font-semibold">
+            <CalendarCheck className="size-5 text-ok" /> Bookings
           </h2>
           <ul className="mt-3 divide-y divide-line">
             {data.bookings.map((b) => (
@@ -198,14 +198,14 @@ export function CallsTab({ agent }: StudioProps) {
 function Metric({ label, value, alert, onClick }: { label: string; value: string; alert?: boolean; onClick?: () => void }) {
   const C = onClick ? "button" : "div";
   return (
-    <C onClick={onClick} className={`card p-3 text-left ${alert ? "border-kumkum bg-kumkum-soft" : ""}`}>
+    <C onClick={onClick} className={`card p-3 text-left ${alert ? "border-bad bg-bad-soft" : ""}`}>
       <dt className="text-sm text-muted">{label}</dt>
-      <dd className={`font-display text-3xl font-bold ${alert ? "text-kumkum" : ""}`}>{value}</dd>
+      <dd className={`font-display text-3xl font-semibold ${alert ? "text-bad" : ""}`}>{value}</dd>
     </C>
   );
 }
 
 function Outcome({ outcome }: { outcome: string }) {
   const good = RESOLVED.has(outcome);
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${good ? "bg-peacock-soft text-peacock" : outcome === "escalated" ? "bg-marigold-soft text-ink" : "bg-chalk text-muted"}`}>{outcome.replace(/_/g, " ")}</span>;
+  return <span className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${good ? "bg-ok-soft text-ok" : outcome === "escalated" ? "bg-accent-soft text-fg" : "bg-subtle text-muted"}`}>{outcome.replace(/_/g, " ")}</span>;
 }

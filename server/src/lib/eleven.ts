@@ -25,7 +25,7 @@ export async function syncAgent(rec: AgentRecord): Promise<string> {
     toolSecret: env.toolSecret,
     postCallWebhookId: (await getSetting<string>("postCallWebhookId")) ?? undefined,
   });
-  const tags = ["voiceforge-bharat", rec.config.pack];
+  const tags = ["noeffortlabs", rec.config.pack];
   if (rec.elevenAgentId) {
     await eleven().conversationalAi.agents.update(rec.elevenAgentId, { ...payload, tags });
     return rec.elevenAgentId;
@@ -45,7 +45,7 @@ export async function ensurePostCallWebhook(): Promise<string | null> {
   if (existing) return existing;
   if (!/^https:/.test(env.appUrl)) return null;
   const r = await eleven().webhooks.create({
-    settings: { authType: "hmac", name: "VoiceForge Bharat post-call", webhookUrl: `${env.appUrl}/api/webhooks/elevenlabs` },
+    settings: { authType: "hmac", name: "noEffortLabs post-call", webhookUrl: `${env.appUrl}/api/webhooks/elevenlabs` },
   } as ElevenLabs.BodyCreateWorkspaceWebhookV1WorkspaceWebhooksPost);
   const id = (r as { webhookId?: string }).webhookId ?? null;
   const secret = (r as { webhookSecret?: string }).webhookSecret;
@@ -124,7 +124,7 @@ export async function searchVoices(q: { search?: string; gender?: string; useCas
 // Library voices must be added to the account before an agent can use them.
 export async function adoptVoice(v: { id: string; publicOwnerId?: string; name: string }) {
   if (!v.publicOwnerId) return v.id;
-  const r = await eleven().voices.share(v.publicOwnerId, v.id, { newName: `${v.name} (VoiceForge)` });
+  const r = await eleven().voices.share(v.publicOwnerId, v.id, { newName: `${v.name} (noEffortLabs)` });
   return r.voiceId;
 }
 
@@ -196,13 +196,13 @@ export function toCallRecord(conv: ConvDetail, rec: AgentRecord): Omit<CallRecor
   const md = conv.metadata;
   const phone = (md as { phoneCall?: { externalNumber?: string } })?.phoneCall;
   const dyn = (conv.conversationInitiationClientData?.dynamicVariables ?? {}) as Record<string, unknown>;
-  const channel: CallRecord["channel"] = phone ? (dyn.campaign_id ? "campaign" : "phone") : dyn.vf_channel === "widget" ? "widget" : dyn.vf_channel === "test" ? "test" : "web";
+  const channel: CallRecord["channel"] = phone ? (dyn.campaign_id ? "campaign" : "phone") : dyn.ne_channel === "widget" ? "widget" : dyn.ne_channel === "test" ? "test" : "web";
   return {
     id: conv.conversationId,
     workspace: rec.workspace,
     agentId: rec.id,
     channel,
-    callerKey: phone?.externalNumber ?? (typeof dyn.vf_visitor === "string" ? dyn.vf_visitor : undefined),
+    callerKey: phone?.externalNumber ?? (typeof dyn.ne_visitor === "string" ? dyn.ne_visitor : undefined),
     startedAt: new Date((md?.startTimeUnixSecs ?? Date.now() / 1000) * 1000).toISOString(),
     durationSecs: md?.callDurationSecs ?? 0,
     status: String(conv.status),

@@ -4,7 +4,7 @@
 
 1. **Every missed call is a lost patient.** Meera's clinic, one receptionist, phones ringing during procedures. India has crores of small businesses that run on phone calls; almost none can build a voice agent.
 2. **The gap is not the AI models.** It is trust and assembly: speech, LLM, voice, telephony, knowledge, testing, compliance. Builders today are made for developers.
-3. **VoiceForge Bharat: describe it, hear it, ship it.** Type or speak your assistant (Saathi interview in Hindi/English), talk to it in a minute, change it by chatting, publish to web and phone.
+3. **noEffortLabs: describe it, hear it, ship it.** Type or speak your assistant (Saathi interview in Hindi/English), talk to it in a minute, change it by chatting, publish to web and phone.
 4. **Readiness before real callers.** Six synthetic Indian callers stress-test the agent on ElevenLabs' simulation API; a readiness score and one-click fixes. Screenshot: 74% → fix → 92%.
 5. **Built for Bharat.** 10 Indian languages with mid-call switching and Hinglish mode, Hindi builder UI, industry compliance packs (TRAI calling hours, RBI fair practices, DPDP), Exotel +91 numbers, consent-verified brand voices.
 6. **How it works.** MERN app orchestrating ElevenAgents (tools, KB/RAG, evaluation, simulation, batch calling, telephony, webhooks), TTS Flash/v4, Scribe, voice library and cloning. Claude designs and grades; ElevenLabs talks.

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
-// The signature element: a marigold flower whose 12 petals open with live audio.
-// Indigo while the caller speaks, marigold while the agent speaks.
+// The voice orb: a soft gradient sphere. Cool tones while the caller speaks, warm while the
+// agent speaks; it swells with live audio level.
 
 type Props = {
   size?: number;
@@ -12,62 +12,46 @@ type Props = {
   label?: string;
 };
 
-const PETALS = 12;
-
 export function Orb({ size = 220, active, speaking, getInput, getOutput, label }: Props) {
-  const petals = useRef<(SVGEllipseElement | null)[]>([]);
-  const core = useRef<SVGCircleElement | null>(null);
+  const el = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!active) {
-      petals.current.forEach((p) => p?.setAttribute("ry", "34"));
+    if (!active || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (el.current) el.current.style.transform = "";
       return;
     }
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let raf = 0;
-    let smooth = new Array(PETALS).fill(0);
+    let level = 0;
     const tick = () => {
       const data = (speaking ? getOutput?.() : getInput?.()) ?? new Uint8Array(0);
-      const bins = data.length ? Math.floor(data.length / PETALS / 2) || 1 : 1;
-      smooth = smooth.map((s, i) => {
-        let sum = 0;
-        for (let k = 0; k < bins; k++) sum += data[i * bins + k] ?? 0;
-        const v = data.length ? sum / bins / 255 : 0;
-        return s * 0.7 + v * 0.3;
-      });
-      petals.current.forEach((p, i) => p?.setAttribute("ry", String(30 + (reduce ? 0 : smooth[i] * 34))));
-      const avg = smooth.reduce((a, b) => a + b, 0) / PETALS;
-      core.current?.setAttribute("r", String(26 + (reduce ? 0 : avg * 10)));
+      let sum = 0;
+      const n = Math.min(data.length, 64);
+      for (let i = 0; i < n; i++) sum += data[i];
+      const v = n ? sum / n / 255 : 0;
+      level = level * 0.75 + v * 0.25;
+      if (el.current) el.current.style.transform = `scale(${0.94 + level * 0.32})`;
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [active, speaking, getInput, getOutput]);
 
-  const petalColor = !active ? "#fcd34d" : speaking ? "#f59e0b" : "#6d67c7";
   return (
-    <figure className="flex flex-col items-center gap-3" aria-label={label}>
-      <svg width={size} height={size} viewBox="-120 -120 240 240" className={active ? "" : "orb-idle"} role="img" aria-hidden="true">
-        <g style={{ transition: "fill 0.4s" }} fill={petalColor} opacity={0.92}>
-          {Array.from({ length: PETALS }, (_, i) => (
-            <ellipse
-              key={i}
-              ref={(el) => {
-                petals.current[i] = el;
-              }}
-              cx={0}
-              cy={-52}
-              rx={17}
-              ry={34}
-              transform={`rotate(${(360 / PETALS) * i})`}
-              style={{ transformOrigin: "0 0" }}
-            />
-          ))}
-        </g>
-        <circle r={44} fill="#fff" opacity={0.35} />
-        <circle ref={core} r={26} fill="#1e1b4b" />
-      </svg>
+    <figure className="flex flex-col items-center gap-4" aria-label={label}>
+      <div ref={el} className="orb" data-mode={!active ? "idle" : speaking ? "speaking" : "listening"} style={{ width: size, height: size }} aria-hidden="true">
+        <div className="orb-glow" />
+        <div className="orb-body" />
+      </div>
       {label && <figcaption className="text-sm text-muted">{label}</figcaption>}
     </figure>
+  );
+}
+
+// Small static orb used as the brand mark.
+export function OrbDot({ size = 22 }: { size?: number }) {
+  return (
+    <span className="orb inline-block" data-mode="static" style={{ width: size, height: size }} aria-hidden="true">
+      <span className="orb-body" />
+    </span>
   );
 }

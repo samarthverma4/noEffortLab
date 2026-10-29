@@ -50,10 +50,10 @@ export type PhoneNumber = { id: string; number: string; label: string; provider:
 // Stable per-browser visitor id so web callers get caller memory too.
 export function visitorId() {
   try {
-    let v = localStorage.getItem("vf_visitor");
+    let v = localStorage.getItem("ne_visitor");
     if (!v) {
       v = `web_${crypto.randomUUID().slice(0, 12)}`;
-      localStorage.setItem("vf_visitor", v);
+      localStorage.setItem("ne_visitor", v);
     }
     return v;
   } catch {

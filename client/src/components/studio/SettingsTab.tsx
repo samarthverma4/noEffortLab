@@ -46,7 +46,7 @@ export function SettingsTab({ agent, save, setAgent }: StudioProps) {
     <div className="grid gap-6 md:grid-cols-[200px_1fr]">
       <nav className="flex gap-1 overflow-x-auto md:flex-col" aria-label="Settings sections">
         {SECTIONS.map(([k, label]) => (
-          <button key={k} onClick={() => setSection(k)} aria-current={section === k} className={`whitespace-nowrap rounded-xl px-3 py-2 text-left font-semibold ${section === k ? "bg-white text-ink" : "text-muted hover:text-ink"}`}>
+          <button key={k} onClick={() => setSection(k)} aria-current={section === k} className={`whitespace-nowrap rounded-xl px-3 py-2 text-left font-semibold ${section === k ? "bg-white text-fg" : "text-muted hover:text-fg"}`}>
             {label}
           </button>
         ))}
@@ -68,7 +68,7 @@ export function SettingsTab({ agent, save, setAgent }: StudioProps) {
                 Discard
               </button>
             )}
-            {msg && <span className="text-sm text-ink-2">{msg}</span>}
+            {msg && <span className="text-sm text-fg-2">{msg}</span>}
           </div>
         )}
       </section>
@@ -131,7 +131,7 @@ function Basics({ draft, set }: FormProps) {
       <Field id="b-tone" label="How it sounds">
         <div id="b-tone" className="flex flex-wrap gap-2">
           {TONES.map((tone) => (
-            <button key={tone} onClick={() => set("tone", tone)} aria-pressed={draft.tone === tone} className={`rounded-full border px-3 py-1.5 capitalize ${draft.tone === tone ? "border-ink bg-ink text-white" : "border-line"}`}>
+            <button key={tone} onClick={() => set("tone", tone)} aria-pressed={draft.tone === tone} className={`rounded-full border px-3 py-1.5 capitalize ${draft.tone === tone ? "border-fg bg-fg text-white" : "border-line"}`}>
               {tone}
             </button>
           ))}
@@ -156,7 +156,7 @@ function Languages({ draft, set }: FormProps) {
   };
   return (
     <div className="grid gap-5">
-      <p className="text-ink-2">
+      <p className="text-fg-2">
         The first language is where every call starts. When a caller speaks another selected language, the assistant switches mid-call.
       </p>
       <ul className="flex flex-wrap gap-2">
@@ -164,10 +164,10 @@ function Languages({ draft, set }: FormProps) {
           const i = draft.languages.indexOf(l.code);
           return (
             <li key={l.code}>
-              <button onClick={() => toggle(l.code)} aria-pressed={i >= 0} className={`rounded-full border px-3 py-1.5 ${i >= 0 ? "border-ink bg-ink text-white" : "border-line"}`}>
+              <button onClick={() => toggle(l.code)} aria-pressed={i >= 0} className={`rounded-full border px-3 py-1.5 ${i >= 0 ? "border-fg bg-fg text-white" : "border-line"}`}>
                 {l.native}
                 {l.native !== l.name && <span className="ml-1 opacity-70">{l.name}</span>}
-                {i === 0 && <span className="ml-1.5 rounded bg-marigold px-1 text-xs text-ink">first</span>}
+                {i === 0 && <span className="ml-1.5 rounded bg-accent px-1 text-xs text-fg">first</span>}
               </button>
             </li>
           );
@@ -222,7 +222,7 @@ function Rules({ draft, set }: FormProps) {
       <fieldset className="space-y-2">
         <legend className="label mb-2">Rules it must follow</legend>
         {draft.guardrails.map((g) => (
-          <div key={g.id} className="flex items-start gap-3 rounded-xl bg-chalk px-3 py-2">
+          <div key={g.id} className="flex items-start gap-3 rounded-xl bg-subtle px-3 py-2">
             <input type="checkbox" className="mt-1.5" checked={g.enabled} aria-label="Rule on" onChange={(e) => set("guardrails", draft.guardrails.map((x) => (x.id === g.id ? { ...x, enabled: e.target.checked } : x)))} />
             {g.source === "user" ? (
               <input className="field !bg-transparent" value={g.rule} aria-label="Rule" onChange={(e) => set("guardrails", draft.guardrails.map((x) => (x.id === g.id ? { ...x, rule: e.target.value } : x)))} />
@@ -232,7 +232,7 @@ function Rules({ draft, set }: FormProps) {
               </p>
             )}
             {g.source === "user" && (
-              <button aria-label="Delete rule" className="p-1.5 text-muted hover:text-kumkum" onClick={() => set("guardrails", draft.guardrails.filter((x) => x.id !== g.id))}>
+              <button aria-label="Delete rule" className="p-1.5 text-muted hover:text-bad" onClick={() => set("guardrails", draft.guardrails.filter((x) => x.id !== g.id))}>
                 <Trash2 className="size-4" />
               </button>
             )}
@@ -287,7 +287,7 @@ function Tools({ draft, set }: FormProps) {
   const setHook = (i: number, patch: Partial<AgentConfig["tools"][number]>) => set("tools", [...others, ...hooks.map((h, k) => (k === i ? { ...h, ...patch } : h))]);
   return (
     <div className="grid gap-4">
-      <p className="text-ink-2">Things the assistant can actually do during a call.</p>
+      <p className="text-fg-2">Things the assistant can actually do during a call.</p>
       <Toggle on={has("calcom_booking")} onChange={() => toggle("calcom_booking")} title="Book appointments" body="Checks free times and books them in your Cal.com calendar. Without Cal.com connected on the server, bookings are kept here in a demo calendar." />
       <Toggle on={has("slack_notify")} onChange={() => toggle("slack_notify")} title="Alert me on Slack" body="Sends you a short message for urgent requests, complaints and VIP callers." />
       <div className="rounded-xl border border-line p-4">
@@ -349,14 +349,14 @@ function Knowledge({ agent, setAgent }: { agent: AgentRecord; setAgent: (a: Agen
   };
   return (
     <div className="grid gap-5">
-      <p className="text-ink-2">Price lists, menus, FAQs, policies. The assistant answers facts only from these, and offers a callback when something is missing.</p>
+      <p className="text-fg-2">Price lists, menus, FAQs, policies. The assistant answers facts only from these, and offers a callback when something is missing.</p>
       <ul className="space-y-2">
-        {agent.config.knowledge.length === 0 && <li className="rounded-xl bg-chalk px-3 py-3 text-muted">Nothing added yet. Without documents, it won't quote prices or timings.</li>}
+        {agent.config.knowledge.length === 0 && <li className="rounded-xl bg-subtle px-3 py-3 text-muted">Nothing added yet. Without documents, it won't quote prices or timings.</li>}
         {agent.config.knowledge.map((k) => (
-          <li key={k.id} className="flex items-center gap-3 rounded-xl bg-chalk px-3 py-2">
+          <li key={k.id} className="flex items-center gap-3 rounded-xl bg-subtle px-3 py-2">
             {k.type === "url" ? <Link2 className="size-4" /> : <FileText className="size-4" />}
             <span className="flex-1 truncate">{k.name}</span>
-            <button className="p-1.5 text-muted hover:text-kumkum" aria-label={`Remove ${k.name}`} disabled={busy} onClick={() => run(() => api(`/agents/${agent.id}/knowledge/${k.id}`, { method: "DELETE" }))}>
+            <button className="p-1.5 text-muted hover:text-bad" aria-label={`Remove ${k.name}`} disabled={busy} onClick={() => run(() => api(`/agents/${agent.id}/knowledge/${k.id}`, { method: "DELETE" }))}>
               <Trash2 className="size-4" />
             </button>
           </li>
@@ -385,7 +385,7 @@ function Knowledge({ agent, setAgent }: { agent: AgentRecord; setAgent: (a: Agen
         </button>
       </div>
       {err && (
-        <p role="alert" className="text-sm text-kumkum">
+        <p role="alert" className="text-sm text-bad">
           {err}
         </p>
       )}

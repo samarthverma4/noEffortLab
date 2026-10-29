@@ -1,4 +1,4 @@
-// VoiceForge Bharat website widget.
+// noEffortLabs website widget.
 // <script src="https://YOUR-APP/widget.js" data-agent="SLUG" async></script>
 (function () {
   var s = document.currentScript;
@@ -11,11 +11,9 @@
   btn.type = "button";
   btn.setAttribute("aria-label", label);
   btn.innerHTML =
-    '<svg width="22" height="22" viewBox="-32 -32 64 64" aria-hidden="true"><g fill="#F59E0B">' +
-    [0, 60, 120, 180, 240, 300].map(function (r) { return '<ellipse rx="7" ry="15" transform="rotate(' + r + ') translate(0 -13)"/>'; }).join("") +
-    '</g><circle r="9" fill="#fff"/></svg><span>' + label + "</span>";
+    '<span style="width:18px;height:18px;border-radius:50%;background:conic-gradient(#7dd3fc,#a5b4fc,#f0abfc,#fdba74,#7dd3fc)"></span><span>' + label + "</span>";
   btn.style.cssText =
-    "position:fixed;right:20px;bottom:20px;z-index:2147483646;display:flex;align-items:center;gap:8px;padding:12px 18px;border:0;border-radius:999px;background:#1E1B4B;color:#fff;font:600 16px system-ui,sans-serif;box-shadow:0 8px 24px rgba(30,27,75,.3);cursor:pointer";
+    "position:fixed;right:20px;bottom:20px;z-index:2147483646;display:flex;align-items:center;gap:8px;padding:12px 18px;border:0;border-radius:999px;background:#0A0A0A;color:#fff;font:600 16px system-ui,sans-serif;box-shadow:0 8px 24px rgba(30,27,75,.3);cursor:pointer";
 
   var frame = null;
   btn.onclick = function () {

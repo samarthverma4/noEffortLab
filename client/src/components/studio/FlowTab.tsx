@@ -14,14 +14,14 @@ const toNodes = (flow: Step[]): Node[] =>
     style: { width: 250, padding: 0, border: "none", background: "transparent" },
   }));
 const toEdges = (flow: Step[]): Edge[] =>
-  flow.flatMap((s) => s.next.map((n) => ({ id: `${s.id}->${n}`, source: s.id, target: n, markerEnd: { type: MarkerType.ArrowClosed, color: "#3b3770" }, style: { stroke: "#3b3770", strokeWidth: 1.5 } })));
+  flow.flatMap((s) => s.next.map((n) => ({ id: `${s.id}->${n}`, source: s.id, target: n, markerEnd: { type: MarkerType.ArrowClosed, color: "#a1a1aa" }, style: { stroke: "#a1a1aa", strokeWidth: 1.5 } })));
 
 function StepCard({ index, step }: { index: number; step: Step }) {
   return (
     <div className="rounded-2xl border border-line bg-white p-3 text-left shadow-sm">
       <p className="mono text-muted">Step {index + 1}</p>
-      <p className="font-display font-bold text-ink">{step.title}</p>
-      <p className="mt-1 line-clamp-3 text-xs text-ink-2">{step.instruction}</p>
+      <p className="font-display font-semibold text-fg">{step.title}</p>
+      <p className="mt-1 line-clamp-3 text-xs text-fg-2">{step.instruction}</p>
     </div>
   );
 }
@@ -123,7 +123,7 @@ export function FlowTab({ agent, save }: StudioProps) {
         <button className="btn btn-primary mt-auto justify-center" onClick={persist} disabled={!dirty || saving}>
           <Save className="size-4" /> {saving ? "Saving…" : "Save flow"}
         </button>
-        {msg && <p className="text-sm text-ink-2">{msg}</p>}
+        {msg && <p className="text-sm text-fg-2">{msg}</p>}
       </aside>
     </div>
   );

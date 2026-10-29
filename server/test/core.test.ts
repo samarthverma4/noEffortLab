@@ -71,7 +71,7 @@ test("webhook tools carry the shared secret and agent key", () => {
   const tools = p.conversationConfig.agent!.prompt!.tools as unknown as { name: string; apiSchema: { url: string; requestHeaders: Record<string, string> } }[];
   const book = tools.find((t) => t.name === "book_appointment")!;
   assert.equal(book.apiSchema.url, "https://vf.example/api/tools/calcom/book?agent=ag_test");
-  assert.equal(book.apiSchema.requestHeaders["x-voiceforge-secret"], "s3cret");
+  assert.equal(book.apiSchema.requestHeaders["x-noeffort-secret"], "s3cret");
 });
 
 test("pack checks and success criteria become evaluation criteria", () => {

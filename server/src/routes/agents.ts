@@ -273,7 +273,7 @@ agents.post("/:id/campaigns", h(async (req, res) => {
       timezone: "Asia/Kolkata",
       recipients: recipients.map((r) => ({
         phoneNumber: r.phone,
-        conversationInitiationClientData: { dynamicVariables: { caller_name: r.name ?? "", last_call_summary: "", vf_visitor: r.phone, vf_channel: "campaign", campaign_id: id } },
+        conversationInitiationClientData: { dynamicVariables: { caller_name: r.name ?? "", last_call_summary: "", ne_visitor: r.phone, ne_channel: "campaign", campaign_id: id } },
       })),
     });
     camp.batchId = b.id;

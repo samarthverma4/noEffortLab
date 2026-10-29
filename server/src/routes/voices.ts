@@ -73,7 +73,7 @@ voices.post(
 
     const r = await eleven().voices.ivc.create({
       name: String(name).slice(0, 60),
-      description: `Cloned with recorded consent of ${speaker} via VoiceForge Bharat`,
+      description: `Cloned with recorded consent of ${speaker} via noEffortLabs`,
       removeBackgroundNoise: true,
       files: [...samples, consent].map((f) => new File([new Uint8Array(f.buffer)], f.originalname || "sample.webm", { type: f.mimetype })),
     });

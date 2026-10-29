@@ -8,7 +8,7 @@ function appUrl() {
 
 export const env = {
   appUrl: appUrl(),
-  toolSecret: process.env.VOICEFORGE_TOOL_SECRET || "dev-tool-secret-change-me",
+  toolSecret: process.env.NOEFFORT_TOOL_SECRET || "dev-tool-secret-change-me",
   webhookSecret: process.env.ELEVENLABS_WEBHOOK_SECRET || "",
   calcomKey: process.env.CALCOM_API_KEY || "",
   calcomEventTypeId: process.env.CALCOM_EVENT_TYPE_ID || "",

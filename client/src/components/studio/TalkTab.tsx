@@ -45,10 +45,10 @@ function Console({ agent }: { agent: AgentRecord }) {
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
           {live || v.status === "connecting" ? (
             <button className="btn btn-ghost" onClick={() => v.stop()}>
-              <Square className="size-4 text-kumkum" /> {t.endCall}
+              <Square className="size-4 text-bad" /> {t.endCall}
             </button>
           ) : (
-            <button className="btn btn-voice text-lg" onClick={begin} disabled={!agent.elevenAgentId}>
+            <button className="btn btn-primary" onClick={begin} disabled={!agent.elevenAgentId}>
               <Mic className="size-5" /> {t.startCall}
             </button>
           )}
@@ -58,7 +58,7 @@ function Console({ agent }: { agent: AgentRecord }) {
           </label>
         </div>
         {v.error && (
-          <p role="alert" className="mt-3 rounded-lg bg-kumkum-soft px-3 py-2 text-sm text-kumkum">
+          <p role="alert" className="mt-3 rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad">
             {v.error}
           </p>
         )}
@@ -74,7 +74,7 @@ function Console({ agent }: { agent: AgentRecord }) {
         {v.turns.length === 0 && <li className="py-6 text-center text-muted">The conversation appears here as you talk.</li>}
         {v.turns.map((turn) => (
           <li key={turn.id} className={`flex ${turn.role === "user" ? "justify-end" : ""}`}>
-            <div className={`max-w-[85%] rounded-2xl px-4 py-2 ${turn.role === "agent" ? "bg-marigold-soft" : "bg-chalk"}`}>
+            <div className={`max-w-[85%] rounded-2xl px-4 py-2 ${turn.role === "agent" ? "bg-subtle" : "bg-fg text-white"}`}>
               <p>{turn.text}</p>
               {turn.latencyMs != null && (
                 <p className="mono mt-1 flex items-center gap-1 text-muted">
@@ -85,7 +85,7 @@ function Console({ agent }: { agent: AgentRecord }) {
           </li>
         ))}
         {v.tools.map((tool) => (
-          <li key={tool.id} className="mono flex items-center gap-2 text-ink-2">
+          <li key={tool.id} className="mono flex items-center gap-2 text-fg-2">
             <Wrench className="size-3.5" /> {tool.name.replace(/_/g, " ")}: {tool.status}
           </li>
         ))}
@@ -97,9 +97,9 @@ function Console({ agent }: { agent: AgentRecord }) {
 
 function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
-    <div className="rounded-xl bg-chalk px-2 py-2" title={hint}>
+    <div className="rounded-xl bg-subtle px-2 py-2" title={hint}>
       <dt className="text-xs text-muted">{label}</dt>
-      <dd className="mono text-lg text-ink">{value}</dd>
+      <dd className="mono text-lg text-fg">{value}</dd>
     </div>
   );
 }
@@ -145,26 +145,26 @@ function EditChat({ agent, setAgent }: StudioProps) {
   return (
     <section className="card flex flex-col p-5" aria-label="Change the assistant">
       <div className="flex items-center">
-        <h2 className="text-xl font-bold">{t.changeIt}</h2>
+        <h2 className="text-xl font-semibold">{t.changeIt}</h2>
         <button className="btn btn-ghost ml-auto !py-1 text-sm" onClick={undo} disabled={busy || !agent.versions.length}>
           <Undo2 className="size-4" /> {t.undo}
         </button>
       </div>
-      <div className="mt-3 rounded-xl bg-chalk p-3">
+      <div className="mt-3 rounded-xl bg-subtle p-3">
         <p className="text-xs font-semibold text-muted">It says first</p>
         <p className="mt-1">“{agent.config.welcomeMessage}”</p>
       </div>
       <ol className="mt-3 flex-1 space-y-2 overflow-y-auto" aria-live="polite">
         {msgs.map((m, i) => (
-          <li key={i} className={`rounded-xl px-3 py-2 ${m.role === "owner" ? "ml-8 bg-ink text-white" : "mr-8 bg-chalk"}`}>
+          <li key={i} className={`rounded-xl px-3 py-2 ${m.role === "owner" ? "ml-8 bg-fg text-white" : "mr-8 bg-subtle"}`}>
             {m.text}
           </li>
         ))}
-        {busy && <li className="mr-8 rounded-xl bg-chalk px-3 py-2 text-muted">Updating your assistant…</li>}
+        {busy && <li className="mr-8 rounded-xl bg-subtle px-3 py-2 text-muted">Updating your assistant…</li>}
       </ol>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {SUGGESTIONS.map((s) => (
-          <button key={s} onClick={() => send(s)} disabled={busy} className="rounded-full border border-line px-3 py-1 text-sm hover:border-ink-2">
+          <button key={s} onClick={() => send(s)} disabled={busy} className="chip !py-1 text-left !text-[0.84rem]">
             {s}
           </button>
         ))}

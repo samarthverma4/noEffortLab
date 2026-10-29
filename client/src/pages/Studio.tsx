@@ -52,25 +52,25 @@ export function Studio() {
       <header className="flex flex-wrap items-end gap-x-6 gap-y-2">
         <div>
           <p className="text-sm text-muted">{lang === "hi" ? getPack(agent.config.pack).labelHi : getPack(agent.config.pack).label}</p>
-          <h1 className="text-3xl font-bold">{agent.config.name}</h1>
+          <h1 className="text-2xl sm:text-3xl">{agent.config.name}</h1>
         </div>
         <div className="flex items-center gap-2 pb-1 text-sm">
-          <span className={`size-2.5 rounded-full ${live ? "bg-peacock" : "bg-kumkum"}`} aria-hidden="true" />
+          <span className={`size-2.5 rounded-full ${live ? "bg-ok" : "bg-bad"}`} aria-hidden="true" />
           <span>{live ? "Live on ElevenLabs" : "Not live"}</span>
           {agent.readiness && (
-            <button onClick={() => setParams({ tab: "test" })} className="mono rounded-full bg-white px-2.5 py-0.5 hover:underline">
+            <button onClick={() => setParams({ tab: "test" })} className="mono rounded-full border border-line px-2.5 py-0.5 hover:bg-subtle">
               Ready {agent.readiness.score}%
             </button>
           )}
         </div>
       </header>
       {agent.syncError && (
-        <p role="alert" className="mt-3 rounded-xl bg-kumkum-soft px-4 py-3 text-sm text-kumkum">
+        <p role="alert" className="mt-3 rounded-xl bg-bad-soft px-4 py-3 text-sm text-bad">
           Your changes are saved here but ElevenLabs did not accept them yet: {agent.syncError}
         </p>
       )}
       {params.get("new") && live && (
-        <p className="mt-3 rounded-xl bg-peacock-soft px-4 py-3 text-peacock">Your assistant is ready. Press “{t.startCall}” and say hello.</p>
+        <p className="mt-3 rounded-xl bg-ok-soft px-4 py-3 text-ok">Your assistant is ready. Press “{t.startCall}” and say hello.</p>
       )}
 
       <nav className="mt-5 flex gap-1 overflow-x-auto border-b border-line" role="tablist">
@@ -80,7 +80,7 @@ export function Studio() {
             role="tab"
             aria-selected={tab === k}
             onClick={() => setParams({ tab: k })}
-            className={`whitespace-nowrap border-b-2 px-3 py-2.5 font-semibold ${tab === k ? "border-marigold text-ink" : "border-transparent text-muted hover:text-ink"}`}
+            className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-[0.93rem] ${tab === k ? "border-fg font-medium text-fg" : "border-transparent text-muted hover:text-fg"}`}
           >
             {labels[k]}
           </button>

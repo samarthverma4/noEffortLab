@@ -1,0 +1,111 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { compile, systemPrompt } from "../src/lib/compile.js";
+import { draftToConfig, type LlmDraft } from "../src/lib/claude.js";
+import { nextAllowedTime } from "../src/routes/agents.js";
+import { similarity } from "../src/routes/voices.js";
+
+const ctx = { appUrl: "https://vf.example", agentKey: "ag_test", toolSecret: "s3cret" };
+
+const draft: LlmDraft = {
+  name: "Clinic Receptionist",
+  businessName: "Meera Dental Clinic",
+  useCase: "appointments",
+  pack: "healthcare",
+  tone: "friendly",
+  persona: "You are Asha.",
+  goals: ["Book appointments"],
+  welcomeMessage: "Namaste, Meera Dental Clinic. How can I help?",
+  welcomeTranslations: [{ language: "hi", message: "नमस्ते" }],
+  flow: [
+    { id: "greet", title: "Greet", instruction: "Say hello", next: [] },
+    { id: "book", title: "Book", instruction: "Book it", next: [] },
+  ],
+  guardrails: ["Never promise a specific dentist"],
+  handOffConditions: ["Patient is in pain"],
+  languages: ["en", "hi"],
+  hinglish: true,
+  voiceStyle: { gender: "female", age: "young", accent: "indian", description: "warm" },
+  expressive: true,
+  tools: ["calcom_booking", "transfer_to_human"],
+  successCriteria: [{ id: "booked", name: "Booked", goal: "Appointment booked" }],
+  dataFields: [{ id: "preferred_date", description: "Date wanted", type: "string" }],
+};
+const voice = { id: "v1", name: "Asha" };
+
+test("draft becomes a valid config with pack rules and linear flow", () => {
+  const c = draftToConfig(draft, voice);
+  assert.equal(c.pack, "healthcare");
+  assert.ok(c.guardrails.some((g) => g.source === "pack"), "industry rules are added");
+  assert.ok(c.guardrails.some((g) => g.rule === "Never promise a specific dentist"));
+  assert.deepEqual(c.flow[0].next, ["book"], "missing next links are filled in order");
+  assert.equal(c.voice.model, "eleven_v4_turbo", "expressive drafts get a v4 model");
+  assert.equal(c.welcomeTranslations.hi, "नमस्ते");
+});
+
+test("compiled agent always discloses it is an AI", () => {
+  const c = draftToConfig(draft, voice);
+  const p = compile(c, ctx);
+  assert.match(p.conversationConfig.agent!.firstMessage!, /AI assistant/);
+  c.welcomeMessage = "Hi, I'm the clinic's AI assistant.";
+  assert.equal(compile(c, ctx).conversationConfig.agent!.firstMessage, c.welcomeMessage, "no duplicate disclosure");
+});
+
+test("multilingual agents get language detection and presets", () => {
+  const p = compile(draftToConfig(draft, voice), ctx);
+  const tools = p.conversationConfig.agent!.prompt!.builtInTools!;
+  assert.ok(tools.languageDetection);
+  assert.equal(p.conversationConfig.languagePresets!.hi.overrides.agent!.firstMessage, "नमस्ते");
+  assert.equal(p.conversationConfig.agent!.hinglishMode, true);
+});
+
+test("transfer tool needs a phone number", () => {
+  const c = draftToConfig(draft, voice);
+  assert.equal(compile(c, ctx).conversationConfig.agent!.prompt!.builtInTools!.transferToNumber, undefined);
+  c.handOff.phone = "+919876543210";
+  assert.ok(compile(c, ctx).conversationConfig.agent!.prompt!.builtInTools!.transferToNumber);
+});
+
+test("webhook tools carry the shared secret and agent key", () => {
+  const p = compile(draftToConfig(draft, voice), ctx);
+  const tools = p.conversationConfig.agent!.prompt!.tools as unknown as { name: string; apiSchema: { url: string; requestHeaders: Record<string, string> } }[];
+  const book = tools.find((t) => t.name === "book_appointment")!;
+  assert.equal(book.apiSchema.url, "https://vf.example/api/tools/calcom/book?agent=ag_test");
+  assert.equal(book.apiSchema.requestHeaders["x-voiceforge-secret"], "s3cret");
+});
+
+test("pack checks and success criteria become evaluation criteria", () => {
+  const p = compile(draftToConfig(draft, voice), ctx);
+  const ids = p.platformSettings.evaluation!.criteria!.map((c) => c.id);
+  assert.ok(ids.includes("ai_disclosed"));
+  assert.ok(ids.includes("no_medical_advice"));
+  assert.ok(ids.includes("booked"));
+  assert.ok(p.platformSettings.dataCollection!.preferred_date);
+});
+
+test("system prompt includes guardrails and disabled rules are dropped", () => {
+  const c = draftToConfig(draft, voice);
+  c.guardrails[0].enabled = false;
+  const prompt = systemPrompt(c);
+  assert.ok(!prompt.includes(c.guardrails[0].rule));
+  assert.ok(prompt.includes("Never promise a specific dentist"));
+  assert.match(prompt, /# Guardrails/);
+});
+
+test("outbound calls respect the pack's IST calling window", () => {
+  // 03:00 IST = 21:30 UTC previous day
+  const night = new Date("2026-10-30T21:30:00Z");
+  const r = nextAllowedTime("finance", night);
+  assert.equal(r.deferred, true);
+  assert.equal(r.at.toISOString(), "2026-10-31T03:30:00.000Z", "deferred to 09:00 IST");
+  const noon = new Date("2026-10-31T06:30:00Z"); // 12:00 IST
+  assert.equal(nextAllowedTime("finance", noon).deferred, false);
+  const late = new Date("2026-10-31T14:00:00Z"); // 19:30 IST, after finance's 19:00 end
+  assert.equal(nextAllowedTime("finance", late).at.toISOString(), "2026-11-01T03:30:00.000Z");
+});
+
+test("consent check matches the spoken sentence, not a different one", () => {
+  const s = "I, Meera Rao, agree that my voice can be used to create an AI voice for this business. My code words are mango and river.";
+  assert.ok(similarity(s, "I Meera Rao agree that my voice can be used to create an AI voice for this business my code words are mango and river") > 0.9);
+  assert.ok(similarity(s, "Hello, this is a sample of my voice reading a story about the sea.") < 0.5);
+});

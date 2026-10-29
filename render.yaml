@@ -1,0 +1,28 @@
+# Render blueprint: one web service. Set the secret env vars in the Render dashboard.
+services:
+  - type: web
+    name: voiceforge-bharat
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node server/dist/index.js
+    healthCheckPath: /api/status
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: ELEVENLABS_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: VOICEFORGE_TOOL_SECRET
+        generateValue: true
+      - key: CALCOM_API_KEY
+        sync: false
+      - key: CALCOM_EVENT_TYPE_ID
+        sync: false
+      - key: SLACK_WEBHOOK_URL
+        sync: false

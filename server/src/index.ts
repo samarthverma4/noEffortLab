@@ -36,7 +36,7 @@ if (existsSync(clientDist)) {
   app.get(/^\/(?!api\/).*/, (_req, res) => res.sendFile(path.join(clientDist, "index.html")));
 }
 
-const port = Number(process.env.PORT || 8787);
+const port = Number(process.env.API_PORT || process.env.PORT || 8787);
 await connectStore();
 app.listen(port, () => {
   console.log(`VoiceForge Bharat API on :${port} (store: ${storeBackend()}, public URL: ${env.appUrl})`);

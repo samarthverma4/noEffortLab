@@ -8,6 +8,7 @@ import { ingestConversation } from "../lib/ingest.js";
 import { sessionVars } from "../lib/memory.js";
 import { runStressTest } from "../lib/stress.js";
 import { getPack } from "../lib/packs.js";
+import { createSample } from "../lib/samples.js";
 import { AgentConfig, BRIEF_MAX } from "../lib/schema.js";
 import { env } from "../lib/env.js";
 import { get, list, put, remove, setSetting, type AgentRecord, type BookingRecord, type CallRecord, type CampaignRecord, type StressReport } from "../lib/store.js";
@@ -283,4 +284,17 @@ agents.post("/:id/campaigns", h(async (req, res) => {
   }
   await put("campaigns", camp);
   res.json({ campaign: camp, window: when.window, deferred: when.deferred });
+}));
+
+// "Try a sample assistant": explore every screen without writing a brief.
+agents.post("/sample", h(async (_req, res) => {
+  const voice = env.hasEleven
+    ? await recommendVoice({ gender: "female", age: "young", accent: "indian", description: "warm" }, "en").catch(() => ({ id: "", name: "Choose a voice" }))
+    : { id: "", name: "Choose a voice" };
+  const rec = await createSample(workspace(res), voice);
+  if (voice.id) await pushToEleven(rec);
+  else rec.syncError = env.hasEleven ? "Pick a voice in Settings to put it live" : "ELEVENLABS_API_KEY is not set";
+  await put("agents", rec);
+  await setSetting(`slug:${rec.slug}`, rec.id);
+  res.json(rec);
 }));

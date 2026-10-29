@@ -6,3 +6,6 @@ dist/
 !.env.example
 *.log
 .DS_Store
+
+client/dist/
+server/.data/

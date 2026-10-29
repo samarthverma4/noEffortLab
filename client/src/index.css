@@ -1,0 +1,136 @@
+@import "tailwindcss";
+
+/* VoiceForge Bharat tokens.
+   Ink = indigo-dyed cotton. Marigold = the agent's voice (used sparingly).
+   Peacock = live / passed. Kumkum = flagged only. Chalk = page ground. */
+@theme {
+  --color-ink: #1e1b4b;
+  --color-ink-2: #3b3770;
+  --color-muted: #6b6890;
+  --color-line: #e3e1f0;
+  --color-chalk: #f7f6fc;
+  --color-paper: #ffffff;
+  --color-marigold: #f59e0b;
+  --color-marigold-soft: #fef3c7;
+  --color-peacock: #0f766e;
+  --color-peacock-soft: #ccfbf1;
+  --color-kumkum: #be123c;
+  --color-kumkum-soft: #ffe4e6;
+
+  --font-display: "Bricolage Grotesque", "Hind", system-ui, sans-serif;
+  --font-sans: "Hind", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --radius-card: 18px;
+}
+
+html,
+body {
+  background: var(--color-chalk);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 17px; /* larger base: the owner may be reading on a phone, glasses off */
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-marigold);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.card {
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  padding: 0.6rem 1.15rem;
+  font-weight: 600;
+  line-height: 1.2;
+  transition: background 0.15s, transform 0.1s;
+}
+.btn:active {
+  transform: translateY(1px);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-primary {
+  background: var(--color-ink);
+  color: white;
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--color-ink-2);
+}
+.btn-ghost {
+  background: transparent;
+  color: var(--color-ink);
+  border: 1px solid var(--color-line);
+}
+.btn-ghost:hover:not(:disabled) {
+  background: white;
+}
+.btn-voice {
+  background: var(--color-marigold);
+  color: var(--color-ink);
+}
+
+.field {
+  width: 100%;
+  border: 1px solid var(--color-line);
+  background: white;
+  border-radius: 12px;
+  padding: 0.6rem 0.8rem;
+}
+.field:focus {
+  outline: none;
+  border-color: var(--color-ink-2);
+  box-shadow: 0 0 0 3px #e0ddff;
+}
+.label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-ink-2);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+@keyframes petal-breathe {
+  0%,
+  100% {
+    transform: scale(0.96);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+.orb-idle {
+  animation: petal-breathe 3.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .orb-idle {
+    animation: none;
+  }
+}
+
+/* React Flow canvas uses our ground colour */
+.react-flow__background {
+  background: var(--color-chalk);
+}

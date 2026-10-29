@@ -1,0 +1,94 @@
+import { Router } from "express";
+import multer from "multer";
+import { nanoid } from "nanoid";
+import { adoptVoice, eleven, searchVoices, transcribe, ttsPreview } from "../lib/eleven.js";
+import { put, type ConsentRecord } from "../lib/store.js";
+import { bad, h, workspace } from "../lib/server.js";
+
+export const voices = Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 6 } });
+
+// Browse voices: ?library=1 for the public voice library, plus gender / useCase / language / accent filters.
+voices.get("/", h(async (req, res) => {
+  const q = (k: string) => (typeof req.query[k] === "string" && req.query[k] ? (req.query[k] as string) : undefined);
+  res.json(await searchVoices({ library: q("library") === "1", search: q("search"), gender: q("gender"), useCase: q("useCase"), language: q("language"), accent: q("accent"), age: q("age") }));
+}));
+
+// Streams a spoken preview of the agent's own welcome line in a candidate voice.
+voices.post("/preview", h(async (req, res) => {
+  const { voiceId, text, model } = req.body ?? {};
+  if (!voiceId || !text) throw bad("voiceId and text are required");
+  const stream = await ttsPreview(voiceId, String(text).slice(0, 300), model);
+  res.setHeader("content-type", "audio/mpeg");
+  res.setHeader("cache-control", "no-store");
+  for await (const chunk of stream as unknown as AsyncIterable<Uint8Array>) res.write(chunk);
+  res.end();
+}));
+
+// Library voices must be added to the account before an agent can use them.
+voices.post("/adopt", h(async (req, res) => {
+  if (!req.body?.id || !req.body?.name) throw bad("id and name are required");
+  res.json({ voiceId: await adoptVoice(req.body) });
+}));
+
+// ---------- Voice cloning with consent ----------
+
+const WORDS = ["mango", "river", "lantern", "monsoon", "peacock", "saffron", "harbour", "jasmine", "kite", "tabla", "banyan", "chai"];
+function twoWords() {
+  const a = Math.floor(Math.random() * WORDS.length);
+  const b = (a + 1 + Math.floor(Math.random() * (WORDS.length - 1))) % WORDS.length;
+  return [WORDS[a], WORDS[b]];
+}
+
+voices.get("/consent-sentence", (req, res) => {
+  const speaker = String(req.query.speaker ?? "").slice(0, 60) || "the speaker";
+  const [a, b] = twoWords();
+  res.json({ sentence: `I, ${speaker}, agree that my voice can be used to create an AI voice for this business. My code words are ${a} and ${b}.` });
+});
+
+const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z\s]/g, " ").split(/\s+/).filter(Boolean);
+export function similarity(expected: string, heard: string) {
+  const e = norm(expected);
+  const got = new Set(norm(heard));
+  return e.length ? e.filter((w) => got.has(w)).length / e.length : 0;
+}
+
+voices.post(
+  "/clone",
+  upload.fields([{ name: "samples", maxCount: 5 }, { name: "consent", maxCount: 1 }]),
+  h(async (req, res) => {
+    const files = req.files as Record<string, Express.Multer.File[]> | undefined;
+    const { name, speaker, sentence, owns } = req.body ?? {};
+    if (owns !== "true") throw bad("Confirm that this is your voice or that the speaker gave permission.");
+    if (!name || !speaker || !sentence) throw bad("Voice name, speaker name and the consent sentence are required.");
+    const consent = files?.consent?.[0];
+    const samples = files?.samples ?? [];
+    if (!consent) throw bad("Record the consent sentence first.");
+    if (!samples.length) throw bad("Add at least one voice sample (30 seconds or more works best).");
+
+    // The speaker must read the randomised sentence: proves a live, consenting person, not a scraped clip.
+    const heard = await transcribe(new File([new Uint8Array(consent.buffer)], "consent.webm", { type: consent.mimetype }));
+    const score = similarity(sentence, heard.text);
+    if (score < 0.7) throw bad(`The consent recording did not match the sentence (heard: "${heard.text.slice(0, 160)}"). Please read it again clearly.`);
+
+    const r = await eleven().voices.ivc.create({
+      name: String(name).slice(0, 60),
+      description: `Cloned with recorded consent of ${speaker} via VoiceForge Bharat`,
+      removeBackgroundNoise: true,
+      files: [...samples, consent].map((f) => new File([new Uint8Array(f.buffer)], f.originalname || "sample.webm", { type: f.mimetype })),
+    });
+    const rec: ConsentRecord = {
+      id: `cs_${nanoid(8)}`,
+      workspace: workspace(res),
+      voiceId: r.voiceId,
+      voiceName: String(name),
+      speaker: String(speaker),
+      sentence: String(sentence),
+      transcript: heard.text,
+      similarity: Math.round(score * 100) / 100,
+      at: new Date().toISOString(),
+    };
+    await put("consents", rec);
+    res.json({ voiceId: r.voiceId, name: String(name), consent: rec });
+  }),
+);

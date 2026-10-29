@@ -1,0 +1,250 @@
+import type { ElevenLabs } from "@elevenlabs/elevenlabs-js";
+import type { AgentConfig } from "./schema.js";
+import { BASE_RULES, getPack } from "./packs.js";
+import { langName } from "./languages.js";
+
+// AgentConfig -> ElevenAgents create/update payload.
+// The system prompt follows ElevenLabs' prompting guide: short headed sections.
+
+export type CompileContext = {
+  appUrl: string; // public base URL that ElevenLabs can reach for tools / webhooks
+  agentKey: string; // our internal agent id, passed to tool endpoints
+  toolSecret: string;
+  postCallWebhookId?: string;
+};
+
+export const OUTCOMES = ["booked", "qualified", "resolved", "promise_to_pay", "escalated", "callback", "not_interested", "unresolved"] as const;
+
+export function systemPrompt(c: AgentConfig): string {
+  const pack = getPack(c.pack);
+  const langs = c.languages.map(langName);
+  const rules = [...BASE_RULES, ...c.guardrails.filter((g) => g.enabled).map((g) => g.rule)];
+  const tools = c.tools.filter((t) => t.enabled);
+  const sections: string[] = [];
+
+  sections.push(`# Personality\n${c.persona}`);
+  sections.push(
+    `# Environment\nYou answer voice calls${c.businessName ? ` for ${c.businessName}` : ""}, on the phone or on the website. ` +
+      `Callers are in India unless they say otherwise. The current time is {{system__time}} ({{system__timezone}}).`,
+  );
+  sections.push(
+    `# Tone\nBe ${c.tone}. Keep each reply to one or two short sentences: this is a phone call, not a chat. ` +
+      `Ask one question at a time. Say numbers, dates and prices slowly and clearly. Use natural fillers sparingly.`,
+  );
+  sections.push(`# Goal\n${c.goals.map((g, i) => `${i + 1}. ${g}`).join("\n")}`);
+  sections.push(
+    `# Conversation flow\nFollow these steps in order, but adapt if the caller jumps ahead.\n` +
+      c.flow.map((s, i) => `${i + 1}. **${s.title}**: ${s.instruction}`).join("\n"),
+  );
+  sections.push(
+    `# Language\nSpeak ${langs.join(" or ")}. Start in ${langs[0]}. ` +
+      (c.languages.length > 1
+        ? `If the caller speaks another of these languages, switch with the language detection tool and continue in their language. `
+        : "") +
+      (c.hinglish ? `Callers often mix Hindi and English (Hinglish): reply in the same mix they use. ` : "") +
+      `If a caller speaks a language you do not support, apologise briefly in English and offer a human callback.`,
+  );
+  if (c.knowledge.length)
+    sections.push(`# Knowledge\nAnswer facts (prices, timings, menus, policies) only from your knowledge base. If it is not there, say you will check and offer a callback.`);
+  if (tools.length || c.handOff.enabled) {
+    const lines: string[] = [];
+    for (const t of tools) {
+      if (t.kind === "calcom_booking")
+        lines.push("- `check_availability`: before offering times, check free slots for the date the caller wants.\n- `book_appointment`: once the caller confirms a slot and gives their name and phone, book it, then read the confirmation back.");
+      if (t.kind === "slack_notify") lines.push("- `notify_owner`: send the owner a short note when something needs their attention (complaint, urgent request, VIP).");
+      if (t.kind === "webhook" && t.name) lines.push(`- \`${t.name}\`: ${t.description ?? ""}`);
+    }
+    if (c.handOff.enabled)
+      lines.push(
+        `- \`transfer_to_number\`: transfer to a human when: ${c.handOff.conditions.join("; ")}; or when you are not confident you can help. Tell the caller you are connecting them first.`,
+      );
+    lines.push("- `end_call`: when the caller's need is met and they say goodbye.");
+    sections.push(`# Tools\n${lines.join("\n")}`);
+  }
+  if (c.memory)
+    sections.push(
+      `# Returning callers\nCaller name: {{caller_name}}. Previous conversation: {{last_call_summary}}. ` +
+        `If these are not empty, greet the caller by name and pick up where the last call stopped. Never read the summary aloud word for word.`,
+    );
+  if (c.callScreening)
+    sections.push(
+      `# Call screening\nOn outbound calls, if a call-screening assistant or voicemail answers, say one line: who you are, which business, and why you are calling, then wait. If it is voicemail, leave that line and end the call.`,
+    );
+  sections.push(`# Guardrails\n${rules.map((r) => `- ${r}`).join("\n")}\n\n${pack.note}`);
+  return sections.join("\n\n");
+}
+
+function welcome(c: AgentConfig) {
+  if (!c.aiDisclosure) return c.welcomeMessage;
+  // Make sure disclosure is there without doubling it.
+  return /\b(AI|artificial|virtual assistant|एआई)\b/i.test(c.welcomeMessage)
+    ? c.welcomeMessage
+    : `${c.welcomeMessage} (I'm an AI assistant.)`;
+}
+
+function toolUrl(ctx: CompileContext, path: string) {
+  return `${ctx.appUrl}/api/tools/${path}?agent=${encodeURIComponent(ctx.agentKey)}`;
+}
+
+function webhookTools(c: AgentConfig, ctx: CompileContext): ElevenLabs.PromptAgentApiModelInputToolsItem[] {
+  const headers = { "x-voiceforge-secret": ctx.toolSecret };
+  const out: ElevenLabs.PromptAgentApiModelInputToolsItem[] = [];
+  const str = (description: string) => ({ type: "string" as const, description });
+  for (const t of c.tools.filter((t) => t.enabled)) {
+    if (t.kind === "calcom_booking") {
+      out.push({
+        type: "webhook",
+        name: "check_availability",
+        description: "Get free appointment slots for a date.",
+        apiSchema: {
+          url: toolUrl(ctx, "calcom/availability"),
+          method: "POST",
+          requestHeaders: headers,
+          requestBodySchema: { type: "object", required: ["date"], properties: { date: str("Date in YYYY-MM-DD") } },
+        },
+      });
+      out.push({
+        type: "webhook",
+        name: "book_appointment",
+        description: "Book a confirmed slot for the caller.",
+        apiSchema: {
+          url: toolUrl(ctx, "calcom/book"),
+          method: "POST",
+          requestHeaders: headers,
+          requestBodySchema: {
+            type: "object",
+            required: ["start", "name", "phone"],
+            properties: {
+              start: str("Slot start time, ISO 8601 with timezone, exactly as returned by check_availability"),
+              name: str("Caller's full name"),
+              phone: str("Caller's phone number"),
+              reason: str("Reason for the visit, in a few words"),
+            },
+          },
+        },
+      });
+    }
+    if (t.kind === "slack_notify")
+      out.push({
+        type: "webhook",
+        name: "notify_owner",
+        description: "Send the business owner a short alert.",
+        apiSchema: {
+          url: toolUrl(ctx, "notify"),
+          method: "POST",
+          requestHeaders: headers,
+          requestBodySchema: {
+            type: "object",
+            required: ["message"],
+            properties: { message: str("One-line alert for the owner"), urgency: { type: "string", description: "low, medium or high", enum: ["low", "medium", "high"] } },
+          },
+        },
+      });
+    if (t.kind === "webhook" && t.url && t.name)
+      out.push({
+        type: "webhook",
+        name: t.name,
+        description: t.description || "Send details to the owner's system.",
+        apiSchema: {
+          url: toolUrl(ctx, `relay/${encodeURIComponent(t.name)}`),
+          method: "POST",
+          requestHeaders: headers,
+          requestBodySchema: { type: "object", required: ["details"], properties: { details: str("Everything relevant, as a short summary") } },
+        },
+      });
+  }
+  return out;
+}
+
+export function compile(c: AgentConfig, ctx: CompileContext) {
+  const pack = getPack(c.pack);
+  const [primary, ...others] = c.languages;
+  const builtInTools: ElevenLabs.BuiltInToolsInput = {
+    endCall: { name: "end_call", params: { systemToolType: "end_call" } },
+  };
+  if (others.length) builtInTools.languageDetection = { name: "language_detection", params: { systemToolType: "language_detection" } };
+  if (c.callScreening) builtInTools.voicemailDetection = { name: "voicemail_detection", params: { systemToolType: "voicemail_detection" } };
+  if (c.handOff.enabled && c.handOff.phone)
+    builtInTools.transferToNumber = {
+      name: "transfer_to_number",
+      params: {
+        systemToolType: "transfer_to_number",
+        transfers: [
+          {
+            transferDestination: { type: "phone", phoneNumber: c.handOff.phone },
+            condition: c.handOff.conditions.join("; ") || "The caller asks for a human",
+          },
+        ],
+      },
+    };
+
+  const languagePresets: Record<string, ElevenLabs.LanguagePresetInput> = {};
+  for (const code of others)
+    languagePresets[code] = {
+      overrides: { agent: { language: code, firstMessage: c.welcomeTranslations[code] ?? undefined } },
+    };
+
+  const expressive = c.voice.expressive && (c.voice.model === "eleven_v4" || c.voice.model === "eleven_v4_turbo");
+
+  const criteria = [...pack.checks, ...c.successCriteria].map((k) => ({
+    id: k.id,
+    name: k.name,
+    type: "prompt" as const,
+    conversationGoalPrompt: k.goal,
+    useKnowledgeBase: false,
+  }));
+
+  const dataCollection: Record<string, ElevenLabs.AnalysisProperty> = {
+    caller_name: { type: "string", description: "The caller's name if they said it, else empty." },
+    outcome: { type: "string", description: `One of: ${OUTCOMES.join(", ")}. What best describes how the call ended.`, enum: [...OUTCOMES] },
+    needs_attention: { type: "boolean", description: "True if the owner should look at this call: complaint, emergency, angry caller, or the agent could not help." },
+    language_used: { type: "string", description: "Main language the caller spoke (ISO code such as en, hi, ta)." },
+  };
+  for (const f of c.dataFields) dataCollection[f.id] = { type: f.type, description: f.description };
+
+  const conversationConfig: ElevenLabs.ConversationalConfig = {
+    agent: {
+      firstMessage: welcome(c),
+      language: primary,
+      hinglishMode: c.hinglish || undefined,
+      dynamicVariables: { dynamicVariablePlaceholders: { caller_name: "", last_call_summary: "" } },
+      prompt: {
+        prompt: systemPrompt(c),
+        llm: c.llm as ElevenLabs.Llm,
+        temperature: 0.4,
+        builtInTools,
+        tools: webhookTools(c, ctx) as unknown as ElevenLabs.PromptAgentApiModelOutputToolsItem[], // SDK types the create body with output models; wire shape is identical
+        knowledgeBase: c.knowledge.map((k) => ({ type: k.type, name: k.name, id: k.id, usageMode: "auto" })),
+        rag: c.knowledge.length ? { enabled: true } : undefined,
+        timezone: "Asia/Kolkata",
+      },
+    },
+    tts: {
+      voiceId: c.voice.id,
+      modelId: c.voice.model,
+      speed: c.voice.speed,
+      expressiveMode: expressive || undefined,
+      suggestedAudioTags: expressive ? pack.audioTags : undefined,
+    },
+    turn: {
+      turnTimeout: c.pack === "civic" ? 10 : 7,
+      silenceEndCallTimeout: 30,
+      turnEagerness: c.pack === "civic" ? "patient" : "normal",
+    },
+    languagePresets: Object.keys(languagePresets).length ? languagePresets : undefined,
+  };
+
+  const platformSettings: ElevenLabs.AgentPlatformSettingsRequestModel = {
+    evaluation: { criteria },
+    dataCollection,
+    overrides: { enableConversationInitiationClientDataFromWebhook: c.memory },
+    workspaceOverrides: {
+      conversationInitiationClientDataWebhook: c.memory
+        ? { url: `${ctx.appUrl}/api/webhooks/init?agent=${encodeURIComponent(ctx.agentKey)}`, requestHeaders: { "x-voiceforge-secret": ctx.toolSecret } }
+        : undefined,
+      webhooks: ctx.postCallWebhookId ? { postCallWebhookId: ctx.postCallWebhookId } : undefined,
+    },
+  };
+
+  return { name: c.name, conversationConfig, platformSettings };
+}

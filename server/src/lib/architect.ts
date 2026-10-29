@@ -1,0 +1,73 @@
+import { eleven, recommendVoice } from "./eleven.js";
+import { getSetting, setSetting } from "./store.js";
+import { BRIEF_MAX } from "./schema.js";
+
+// The "Architect": an ElevenAgent that interviews the owner by voice (English, Hindi or
+// Hinglish) and hands the brief to the browser through the client tool `submit_brief`.
+
+const VERSION = "architect-v3";
+
+const PROMPT = `# Personality
+You are Saathi, the friendly setup guide of VoiceForge Bharat. You help shop owners, clinics, NGOs and small businesses in India create their own AI phone assistant just by talking. You are warm, patient and never technical.
+
+# Goal
+Interview the owner in at most six short questions, one at a time, then call submit_brief.
+Find out:
+1. The business name, what it does and the city.
+2. Who calls them and what callers usually want.
+3. What the assistant must do (book appointments, answer prices, take orders, qualify leads, send reminders...).
+4. Which languages callers speak.
+5. When it should pass the call to a human, and anything it must never say or promise.
+6. How it should sound (friendly, calm, energetic...).
+
+# Tone
+Speak like a helpful person, not a form. Use the owner's language: if they speak Hindi or Hinglish, reply the same way. Keep every reply under two sentences. Never use words like prompt, LLM, webhook or API.
+
+# Finishing
+When you have enough, summarise in one sentence and ask "Shall I build it?". When they agree, call submit_brief with a clear English description of the assistant (under ${BRIEF_MAX - 100} characters, written as the owner would describe it), then say "Building your assistant now, it takes a few seconds."
+
+# Guardrails
+You only help set up assistants. Politely decline other topics. Refuse assistants meant for scams, harassment, or impersonating a real person.`;
+
+export async function architectAgentId(): Promise<string> {
+  const saved = await getSetting<{ id: string; version: string }>("architect");
+  if (saved?.version === VERSION) return saved.id;
+  const voice = await recommendVoice({ gender: "female", age: "young", accent: "indian", description: "warm friendly" }, "hi").catch(() => null);
+  const conversationConfig = {
+    agent: {
+      firstMessage: "Namaste! I'm Saathi. Tell me about your business, and I'll build you an AI phone assistant. Aap Hindi ya English, jo aasaan lage, usme bol sakte hain.",
+      language: "en",
+      hinglishMode: true,
+      prompt: {
+        prompt: PROMPT,
+        llm: "gemini-3.5-flash" as const,
+        temperature: 0.5,
+        builtInTools: { languageDetection: { name: "language_detection", params: { systemToolType: "language_detection" as const } } },
+        tools: [
+          {
+            type: "client" as const,
+            name: "submit_brief",
+            description: "Send the finished assistant description to the builder. Call once, after the owner agrees.",
+            expectsResponse: false,
+            parameters: {
+              type: "object" as const,
+              required: ["brief"],
+              properties: { brief: { type: "string" as const, description: "Plain-English description of the assistant to build" } },
+            },
+          },
+        ],
+      },
+    },
+    tts: voice ? { voiceId: voice.id, modelId: "eleven_flash_v2_5" as const } : undefined,
+    languagePresets: { hi: { overrides: { agent: { language: "hi" } } } },
+  };
+  // SDK types the create body with output models; the wire shape is identical.
+  const body = { name: "VoiceForge Architect (Saathi)", tags: ["voiceforge-bharat", "architect"], conversationConfig } as unknown as Parameters<
+    ReturnType<typeof eleven>["conversationalAi"]["agents"]["create"]
+  >[0];
+  let id = saved?.id;
+  if (id) await eleven().conversationalAi.agents.update(id, body);
+  else id = (await eleven().conversationalAi.agents.create(body)).agentId;
+  await setSetting("architect", { id, version: VERSION });
+  return id;
+}

@@ -138,6 +138,12 @@ export async function list<T extends Doc>(col: Collection, workspace: string, fi
   return filter ? docs.filter(filter) : docs;
 }
 
+// Every document of a kind, across workspaces (server maintenance only).
+export async function listAll<T extends Doc>(col: Collection): Promise<T[]> {
+  if (useMongo()) return (await coll(col).find({}).toArray()).map((r) => r.data as T);
+  return Object.values(await readFile(col)) as T[];
+}
+
 export async function remove(col: Collection, id: string) {
   if (useMongo()) {
     await coll(col).deleteOne({ _id: id });

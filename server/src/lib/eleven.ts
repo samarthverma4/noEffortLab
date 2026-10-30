@@ -40,18 +40,26 @@ export async function signedUrl(agentId: string) {
 }
 
 // Post-call webhook: one workspace webhook pointing at our ingest route, attached per agent.
-export async function ensurePostCallWebhook(): Promise<string | null> {
+// Webhook URLs can't be edited, so when the public address changes (a new tunnel) the old
+// webhook is replaced. Returns whether it changed, so callers can re-push agents.
+export async function ensurePostCallWebhook(): Promise<{ id: string | null; changed: boolean }> {
+  const url = `${env.appUrl}/api/webhooks/elevenlabs`;
   const existing = await getSetting<string>("postCallWebhookId");
-  if (existing) return existing;
-  if (!/^https:/.test(env.appUrl)) return null;
+  const existingUrl = await getSetting<string>("postCallWebhookUrl");
+  if (existing && existingUrl === url) return { id: existing, changed: false };
+  if (!/^https:/.test(env.appUrl)) return { id: existing, changed: false };
   const r = await eleven().webhooks.create({
-    settings: { authType: "hmac", name: "noEffortLabs post-call", webhookUrl: `${env.appUrl}/api/webhooks/elevenlabs` },
+    settings: { authType: "hmac", name: "noEffortLabs post-call", webhookUrl: url },
   } as ElevenLabs.BodyCreateWorkspaceWebhookV1WorkspaceWebhooksPost);
   const id = (r as { webhookId?: string }).webhookId ?? null;
   const secret = (r as { webhookSecret?: string }).webhookSecret;
-  if (id) await setSetting("postCallWebhookId", id);
+  if (id) {
+    await setSetting("postCallWebhookId", id);
+    await setSetting("postCallWebhookUrl", url);
+  }
   if (secret) await setSetting("postCallWebhookSecret", secret);
-  return id;
+  if (existing && existing !== id) await eleven().webhooks.delete(existing).catch(() => {});
+  return { id, changed: true };
 }
 
 // ---------- Voices ----------

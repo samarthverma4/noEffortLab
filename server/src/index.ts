@@ -7,8 +7,8 @@ import { agents } from "./routes/agents.js";
 import { voices } from "./routes/voices.js";
 import { misc } from "./routes/misc.js";
 import { hooks } from "./routes/hooks.js";
-import { errorHandler, workspaceCookie } from "./lib/server.js";
-import { connectStore, storeBackend } from "./lib/store.js";
+import { errorHandler, pushToEleven, workspaceCookie } from "./lib/server.js";
+import { connectStore, getSetting, listAll, put, setSetting, storeBackend, type AgentRecord } from "./lib/store.js";
 import { ensurePostCallWebhook } from "./lib/eleven.js";
 import { env, isPublicUrl } from "./lib/env.js";
 
@@ -40,8 +40,21 @@ const port = Number(process.env.API_PORT || process.env.PORT || 8787);
 await connectStore();
 app.listen(port, () => {
   console.log(`noEffortLabs API on :${port} (store: ${storeBackend()}, public URL: ${env.appUrl})`);
-  if (env.hasEleven && isPublicUrl())
-    ensurePostCallWebhook()
-      .then((id) => id && console.log(`Post-call webhook ready (${id})`))
-      .catch((e) => console.warn("Could not register post-call webhook:", e?.message ?? e));
+  if (env.hasEleven && isPublicUrl()) syncPublicUrl().catch((e) => console.warn("Could not update ElevenLabs with the public URL:", e?.message ?? e));
 });
+
+// Agents carry our public URL (tools, caller-memory hook, post-call webhook). When it changes,
+// for example a new cloudflared tunnel, re-push every agent so ElevenLabs reaches us again.
+async function syncPublicUrl() {
+  const hook = await ensurePostCallWebhook();
+  if (hook.id) console.log(`Post-call webhook ready (${hook.id})`);
+  const last = await getSetting<string>("publicAppUrl");
+  if (!hook.changed && last === env.appUrl) return;
+  const agents = (await listAll<AgentRecord>("agents")).filter((a) => a.elevenAgentId);
+  for (const a of agents) {
+    await pushToEleven(a);
+    await put("agents", a);
+  }
+  await setSetting("publicAppUrl", env.appUrl);
+  console.log(`Updated ${agents.length} agent(s) on ElevenLabs to use ${env.appUrl}`);
+}

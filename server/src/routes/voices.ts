@@ -46,10 +46,13 @@ function twoWords() {
   return [WORDS[a], WORDS[b]];
 }
 
+// The client shows the sentence before the speaker's name is typed and re-asks as it changes;
+// passing back the same code words keeps them stable while the name updates.
 voices.get("/consent-sentence", (req, res) => {
-  const speaker = String(req.query.speaker ?? "").slice(0, 60) || "the speaker";
-  const [a, b] = twoWords();
-  res.json({ sentence: `I, ${speaker}, agree that my voice can be used to create an AI voice for this business. My code words are ${a} and ${b}.` });
+  const speaker = String(req.query.speaker ?? "").trim().slice(0, 60) || "the speaker";
+  const given = String(req.query.words ?? "").split(",");
+  const [a, b] = given.length === 2 && given.every((w) => WORDS.includes(w)) && given[0] !== given[1] ? given : twoWords();
+  res.json({ sentence: `I, ${speaker}, agree that my voice can be used to create an AI voice for this business. My code words are ${a} and ${b}.`, words: [a, b] });
 });
 
 const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z\s]/g, " ").split(/\s+/).filter(Boolean);

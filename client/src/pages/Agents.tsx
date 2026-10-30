@@ -43,7 +43,7 @@ export function Agents() {
                 <div className="flex items-center gap-2 text-sm">
                   <span className={`size-2 rounded-full ${a.elevenAgentId && !a.syncError ? "bg-ok" : "bg-bad"}`} aria-hidden="true" />
                   <span className="text-muted">{a.elevenAgentId && !a.syncError ? "Live" : "Not live"}</span>
-                  {a.readiness && <span className="mono ml-auto rounded-full bg-subtle px-2 py-0.5">Ready {a.readiness.score}%</span>}
+                  {a.readiness && <span className="mono ms-auto rounded-full bg-subtle px-2 py-0.5">Ready {a.readiness.score}%</span>}
                 </div>
                 <h2 className="mt-2 text-xl font-semibold">{a.config.name}</h2>
                 <p className="text-sm text-muted">{lang === "hi" ? pack.labelHi : pack.label}</p>
@@ -73,7 +73,7 @@ function ArchivedList({ agents }: { agents: AgentRecord[] }) {
               {a.config.name}
             </Link>
             <button
-              className="btn btn-ghost !h-8 ml-auto text-sm"
+              className="btn btn-ghost !h-8 ms-auto text-sm"
               onClick={async () => {
                 setErr(null);
                 try {

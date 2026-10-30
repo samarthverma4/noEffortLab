@@ -67,10 +67,10 @@ function AgentRow({ agent, onError }: { agent: AgentRecord; onError: (e: string 
   return (
     <li className="group">
       <div className={`flex h-9 min-w-0 items-center rounded-lg ${active || menu ? "bg-black/[0.06]" : "hover:bg-black/5"}`}>
-        <NavLink to={`/agents/${agent.id}`} className="flex h-full min-w-0 flex-1 items-center rounded-lg pl-2.5 pr-1 text-[0.94rem]">
+        <NavLink to={`/agents/${agent.id}`} className="flex h-full min-w-0 flex-1 items-center rounded-lg ps-2.5 pe-1 text-[0.94rem]">
           <span className="truncate">{nameOf(agent)}</span>
         </NavLink>
-        <span className="flex shrink-0 items-center gap-0.5 pr-1">
+        <span className="flex shrink-0 items-center gap-0.5 pe-1">
           {agent.locked && (
             <span className="grid size-5 place-items-center text-muted" title={t.mLocked}>
               <Lock className="size-3.5" aria-label={t.mLocked} />

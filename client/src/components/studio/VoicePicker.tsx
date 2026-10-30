@@ -84,7 +84,7 @@ export function VoicePicker({ draft, set }: FormProps) {
       <div className="flex flex-wrap items-center gap-3 rounded-xl bg-subtle p-3">
         <span className="text-sm text-muted">Current voice</span>
         <span className="font-display text-lg font-semibold">{draft.voice.name || "Voice"}</span>
-        <button className="btn btn-ghost ml-auto !py-1.5 text-sm" onClick={() => setShowClone((s) => !s)}>
+        <button className="btn btn-ghost ms-auto !py-1.5 text-sm" onClick={() => setShowClone((s) => !s)}>
           <Mic className="size-4" /> Use my own voice
         </button>
       </div>

@@ -128,7 +128,7 @@ export function ReadinessTab({ agent, setAgent }: StudioProps) {
                     {r.persona.expectation}
                   </p>
                   {r.failures.length > 0 && (
-                    <ul className="list-disc space-y-1 pl-5 text-sm text-bad">
+                    <ul className="list-disc space-y-1 ps-5 text-sm text-bad">
                       {r.failures.map((f) => (
                         <li key={f}>{f}</li>
                       ))}

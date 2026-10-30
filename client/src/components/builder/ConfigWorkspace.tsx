@@ -182,7 +182,7 @@ export function ConfigWorkspace(p: Props) {
         <div className="mb-1.5 flex items-center gap-2">
           <span className="label">{label}</span>
           {st === "done" && done.has(key) && <Check className="size-3.5 text-ok" aria-label={t.bFilled} />}
-          {unspecified.has(key) && p.phase !== "extracting" && <span className="ml-auto rounded-full bg-subtle px-2 py-0.5 text-[0.7rem] text-muted">{t.bConfirm}</span>}
+          {unspecified.has(key) && p.phase !== "extracting" && <span className="ms-auto rounded-full bg-subtle px-2 py-0.5 text-[0.7rem] text-muted">{t.bConfirm}</span>}
         </div>
         <div data-target>{control}</div>
         {note && <p className="mt-1.5 text-xs text-muted">{note}</p>}
@@ -296,7 +296,7 @@ export function ConfigWorkspace(p: Props) {
             <RotateCcw className="size-4" /> {t.tryAgain}
           </button>
         )}
-        <button className="btn btn-primary ml-auto" onClick={p.onCreate} disabled={p.phase !== "review" || !p.form.objective.trim()}>
+        <button className="btn btn-primary ms-auto" onClick={p.onCreate} disabled={p.phase !== "review" || !p.form.objective.trim()}>
           {p.phase === "creating" ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
           {t.bCreate}
         </button>

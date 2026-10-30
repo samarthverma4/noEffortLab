@@ -18,7 +18,7 @@ const toEdges = (flow: Step[]): Edge[] =>
 
 function StepCard({ index, step }: { index: number; step: Step }) {
   return (
-    <div className="rounded-2xl border border-line bg-white p-3 text-left shadow-sm">
+    <div className="rounded-2xl border border-line bg-white p-3 text-start shadow-sm">
       <p className="mono text-muted">Step {index + 1}</p>
       <p className="font-display font-semibold text-fg">{step.title}</p>
       <p className="mt-1 line-clamp-3 text-xs text-fg-2">{step.instruction}</p>

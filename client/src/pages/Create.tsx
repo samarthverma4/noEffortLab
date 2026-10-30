@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Mic, Square, ArrowUp, Loader2, Home, CalendarDays, Headphones, Handshake, Wallet, Plus, AudioLines, ChevronDown, Keyboard, Paperclip, FileText, Image as ImageIcon, X, type LucideIcon } from "lucide-react";
 import { api, type AgentRecord } from "../lib/api";
-import { useI18n } from "../lib/i18n";
+import { LANGS, useI18n, type Lang } from "../lib/i18n";
 import type { Turn } from "../lib/useVoiceSession";
 import { TopCenter } from "../components/Shell";
 import { ConversationStage } from "../components/builder/ConversationStage";
@@ -206,7 +206,7 @@ function Describe({ brief, setBrief, files, setFiles, onCreate, onTalk }: Descri
             {files.map((f) => {
               const Icon = f.type.startsWith("image/") ? ImageIcon : FileText;
               return (
-                <li key={f.name + f.size} className="flex max-w-60 items-center gap-2 rounded-xl border border-line bg-subtle py-1.5 pl-2.5 pr-1 text-sm">
+                <li key={f.name + f.size} className="flex max-w-60 items-center gap-2 rounded-xl border border-line bg-subtle py-1.5 ps-2.5 pe-1 text-sm">
                   <Icon className="size-4 shrink-0 text-muted" />
                   <span className="truncate">{f.name}</span>
                   <button type="button" className="icon-btn !size-6 !rounded-md" onClick={() => setFiles(files.filter((g) => g !== f))} aria-label={`${t.removeFile} ${f.name}`}>
@@ -241,11 +241,14 @@ function Describe({ brief, setBrief, files, setFiles, onCreate, onTalk }: Descri
           <span className="flex shrink-0 items-center gap-0.5">
             <label className="relative hidden items-center sm:flex">
               <span className="sr-only">{t.uiLanguage}</span>
-              <select value={lang} onChange={(e) => setLang(e.target.value as typeof lang)} className="h-10 cursor-pointer appearance-none rounded-full bg-transparent pl-3 pr-7 text-[0.94rem] text-muted outline-none hover:bg-subtle">
-                <option value="en">English</option>
-                <option value="hi">हिन्दी</option>
+              <select value={lang} onChange={(e) => setLang(e.target.value as Lang)} className="h-10 cursor-pointer appearance-none rounded-full bg-transparent ps-3 pe-7 text-[0.94rem] text-muted outline-none hover:bg-subtle">
+                {LANGS.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.native}
+                  </option>
+                ))}
               </select>
-              <ChevronDown className="pointer-events-none absolute right-2 size-4 text-muted" />
+              <ChevronDown className="pointer-events-none absolute end-2 size-4 text-muted" />
             </label>
             <Dictate lang={lang} onError={setDictateErr} onText={(txt) => setBrief((brief ? `${brief} ${txt}` : txt).slice(0, BRIEF_MAX))} />
             {empty ? (
@@ -272,7 +275,7 @@ function Describe({ brief, setBrief, files, setFiles, onCreate, onTalk }: Descri
             <li key={s.id}>
               <button
                 type="button"
-                className="flex h-11 w-full items-center gap-3.5 rounded-xl px-3 text-left text-[1rem] text-muted transition hover:bg-subtle hover:text-fg aria-pressed:text-fg"
+                className="flex h-11 w-full items-center gap-3.5 rounded-xl px-3 text-start text-[1rem] text-muted transition hover:bg-subtle hover:text-fg aria-pressed:text-fg"
                 aria-pressed={brief.trim() === s.prompt}
                 onClick={() => {
                   setBrief(applyChip(brief, s.id));
@@ -325,11 +328,11 @@ function PlusMenu({ onPick }: { onPick: (files: File[]) => void }) {
         }}
       />
       {open && (
-        <div role="menu" className="absolute left-0 top-12 z-20 rounded-2xl border border-line bg-white p-1.5 shadow-lg">
+        <div role="menu" className="absolute start-0 top-12 z-20 rounded-2xl border border-line bg-white p-1.5 shadow-lg">
           <button
             role="menuitem"
             type="button"
-            className="side-item w-full whitespace-nowrap !pr-4"
+            className="side-item w-full whitespace-nowrap !pe-4"
             onClick={() => {
               setOpen(false);
               input.current?.click();

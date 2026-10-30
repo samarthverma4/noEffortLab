@@ -314,7 +314,7 @@ export function SimCallModal({ agent, onClose }: { agent: AgentRecord; onClose: 
             {t.scTitle}
           </h2>
           <span className="rounded-full bg-subtle px-2.5 py-0.5 text-xs text-muted">{t.scSandbox}</span>
-          <button className="icon-btn ml-auto" onClick={close} aria-label={t.scClose}>
+          <button className="icon-btn ms-auto" onClick={close} aria-label={t.scClose}>
             <X className="size-5" />
           </button>
         </header>
@@ -357,7 +357,7 @@ export function SimCallModal({ agent, onClose }: { agent: AgentRecord; onClose: 
                 <span className="sr-only">{t.scVolume}</span>
                 <input type="range" min={0} max={1} step={0.05} value={volume} onChange={(e) => (setVolume(Number(e.target.value)), setMuted(false))} className="w-20 accent-[var(--color-fg)] sm:w-24" aria-label={t.scVolume} />
               </label>
-              <button className="ml-1 grid h-11 place-items-center rounded-full bg-bad px-5 text-white hover:opacity-90" onClick={() => hangup.current()} aria-label={t.scEnd}>
+              <button className="ms-1 grid h-11 place-items-center rounded-full bg-bad px-5 text-white hover:opacity-90" onClick={() => hangup.current()} aria-label={t.scEnd}>
                 <span className="flex items-center gap-2 text-sm font-medium">
                   <PhoneOff className="size-5" /> {t.scEnd}
                 </span>
@@ -408,7 +408,7 @@ function Participant({ who, name, known = true, role, note, speaking, analyser, 
           <span className="block truncate font-medium">{name}</span>
           <span className="block truncate text-sm text-muted">{role}</span>
         </span>
-        <span className={`ml-auto shrink-0 rounded-full px-2 py-0.5 text-xs font-medium transition ${speaking ? "bg-fg text-white" : "invisible"}`}>{t.scSpeaking}</span>
+        <span className={`ms-auto shrink-0 rounded-full px-2 py-0.5 text-xs font-medium transition ${speaking ? "bg-fg text-white" : "invisible"}`}>{t.scSpeaking}</span>
       </div>
       <Wave analyser={analyser} active={speaking} />
       {note && <p className="mt-2 line-clamp-2 text-sm text-fg-2">{note}</p>}
@@ -497,7 +497,7 @@ function Summary({ ended, review, replay, elapsed, onAgain, onClose }: { ended: 
             <dt className="text-muted">{t.scIssues}</dt>
             <dd className="mt-0.5">
               {review.issues.length ? (
-                <ul className="list-disc space-y-1 pl-5">
+                <ul className="list-disc space-y-1 ps-5">
                   {review.issues.map((i) => (
                     <li key={i}>{i}</li>
                   ))}

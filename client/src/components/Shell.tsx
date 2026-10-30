@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { SquarePen, Search, LibraryBig, MicVocal, Languages, PanelLeftClose, PanelLeftOpen, Menu, X, type LucideIcon } from "lucide-react";
 import { api, type AgentRecord, type Status } from "../lib/api";
-import { useI18n } from "../lib/i18n";
+import { LANGS, langNative, useI18n, type Lang } from "../lib/i18n";
 import { OrbDot } from "./Orb";
 import { AgentList } from "./AgentList";
 import { applyChange, onAgent } from "../lib/agentEvents";
@@ -80,7 +80,7 @@ export function Shell() {
   return (
     <div className="min-h-dvh bg-paper">
       <aside
-        className={`fixed inset-y-0 left-0 z-40 hidden border-r border-line bg-side transition-[width] duration-200 lg:block ${collapsed ? "w-[60px]" : "w-[260px]"}`}
+        className={`fixed inset-y-0 start-0 z-40 hidden border-e border-line bg-side transition-[width] duration-200 lg:block ${collapsed ? "w-[60px]" : "w-[260px]"}`}
         aria-label="Sidebar"
       >
         {collapsed ? (
@@ -93,20 +93,20 @@ export function Shell() {
       {drawer && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Sidebar">
           <button className="absolute inset-0 bg-black/30" aria-label={t.sideClose} onClick={() => setDrawer(false)} />
-          <div className="drawer-in absolute inset-y-0 left-0 w-[280px] max-w-[85vw] bg-side shadow-xl">
+          <div className="drawer-in absolute inset-y-0 start-0 w-[280px] max-w-[85vw] bg-side shadow-xl">
             <SidebarBody agents={agents} searching={searching} setSearching={setSearching} onCollapse={() => setDrawer(false)} closeIcon />
           </div>
         </div>
       )}
 
-      <div className={`transition-[padding] duration-200 ${collapsed ? "lg:pl-[60px]" : "lg:pl-[260px]"}`}>
+      <div className={`transition-[padding] duration-200 ${collapsed ? "lg:ps-[60px]" : "lg:ps-[260px]"}`}>
         <header className="sticky top-0 z-30 bg-white/90 backdrop-blur">
           <div className="relative flex h-14 items-center px-3">
             <button className="icon-btn lg:hidden" onClick={() => setDrawer(true)} aria-label={t.sideOpen}>
               <Menu className="size-5" />
             </button>
             <div id={TOP_CENTER} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
-            <Link to="/" className="icon-btn ml-auto lg:hidden" aria-label={t.newAssistant}>
+            <Link to="/" className="icon-btn ms-auto lg:hidden" aria-label={t.newAssistant}>
               <SquarePen className="size-5" />
             </Link>
           </div>
@@ -150,7 +150,7 @@ function SidebarBody({
         <Link to="/" className="rounded-lg px-1.5 py-1 hover:bg-black/5" aria-label="noEffortLabs home">
           <Logo />
         </Link>
-        <button className="icon-btn ml-auto" onClick={() => setSearching(!searching)} aria-label={t.sideSearch} aria-expanded={searching}>
+        <button className="icon-btn ms-auto" onClick={() => setSearching(!searching)} aria-label={t.sideSearch} aria-expanded={searching}>
           <Search className="size-[18px]" />
         </button>
         <button className="icon-btn" onClick={onCollapse} aria-label={t.sideClose}>
@@ -162,9 +162,22 @@ function SidebarBody({
         <SideLink to="/" end icon={SquarePen} label={t.newAssistant} />
         <SideLink to="/agents" end icon={LibraryBig} label={t.myAssistants} />
         <SideLink to="/voices" icon={MicVocal} label={t.sideVoices} />
-        <button className="side-item w-full" onClick={() => setLang(lang === "en" ? "hi" : "en")} aria-label={t.uiLanguage}>
-          <Languages className="size-[18px]" /> {lang === "en" ? "हिन्दी" : "English"}
-        </button>
+        <label className="side-item relative w-full">
+          <Languages className="size-[18px]" />
+          {langNative(lang)}
+          <select
+            value={lang}
+            onChange={(e) => setLang(e.target.value as Lang)}
+            aria-label={t.uiLanguage}
+            className="absolute inset-0 cursor-pointer appearance-none opacity-0"
+          >
+            {LANGS.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.native}
+              </option>
+            ))}
+          </select>
+        </label>
       </nav>
 
       <div className="mt-6 flex min-h-0 flex-1 flex-col px-2">

@@ -71,7 +71,7 @@ function Console({ agent }: { agent: AgentRecord }) {
         <Stat label="Actions taken" value={String(v.tools.length)} hint="bookings, alerts, transfers" />
       </dl>
 
-      <ol ref={scroller} className="mt-4 max-h-[22rem] space-y-2 overflow-y-auto pr-1" aria-live="polite">
+      <ol ref={scroller} className="mt-4 max-h-[22rem] space-y-2 overflow-y-auto pe-1" aria-live="polite">
         {v.turns.length === 0 && <li className="py-6 text-center text-muted">The conversation appears here as you talk.</li>}
         {v.turns.map((turn) => (
           <li key={turn.id} className={`flex ${turn.role === "user" ? "justify-end" : ""}`}>
@@ -147,7 +147,7 @@ function EditChat({ agent, setAgent }: StudioProps) {
     <section className="card flex flex-col p-5" aria-label="Change the assistant">
       <div className="flex items-center">
         <h2 className="text-xl font-semibold">{t.changeIt}</h2>
-        <button className="btn btn-ghost ml-auto !py-1 text-sm" onClick={undo} disabled={busy || !agent.versions.length}>
+        <button className="btn btn-ghost ms-auto !py-1 text-sm" onClick={undo} disabled={busy || !agent.versions.length}>
           <Undo2 className="size-4" /> {t.undo}
         </button>
       </div>
@@ -157,15 +157,15 @@ function EditChat({ agent, setAgent }: StudioProps) {
       </div>
       <ol className="mt-3 flex-1 space-y-2 overflow-y-auto" aria-live="polite">
         {msgs.map((m, i) => (
-          <li key={i} className={`rounded-xl px-3 py-2 ${m.role === "owner" ? "ml-8 bg-fg text-white" : "mr-8 bg-subtle"}`}>
+          <li key={i} className={`rounded-xl px-3 py-2 ${m.role === "owner" ? "ms-8 bg-fg text-white" : "me-8 bg-subtle"}`}>
             {m.text}
           </li>
         ))}
-        {busy && <li className="mr-8 rounded-xl bg-subtle px-3 py-2 text-muted">Updating your assistant…</li>}
+        {busy && <li className="me-8 rounded-xl bg-subtle px-3 py-2 text-muted">Updating your assistant…</li>}
       </ol>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {SUGGESTIONS.map((s) => (
-          <button key={s} onClick={() => send(s)} disabled={busy} className="chip !py-1 text-left !text-[0.84rem]">
+          <button key={s} onClick={() => send(s)} disabled={busy} className="chip !py-1 text-start !text-[0.84rem]">
             {s}
           </button>
         ))}

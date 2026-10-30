@@ -165,7 +165,7 @@ export function CloneVoice({ onCloned }: { onCloned: (voiceId: string, name: str
 
           <div className="mt-3 rounded-lg bg-white p-3">
             <div className="flex flex-wrap items-center gap-1.5">
-              <p className="mr-auto text-sm font-medium text-fg-2">{t.cReadThis}</p>
+              <p className="me-auto text-sm font-medium text-fg-2">{t.cReadThis}</p>
               {SCRIPT_LANGS.map(([k, label]) => (
                 <button key={k} type="button" className="chip !py-0.5 !text-xs" aria-pressed={script.lang === k} onClick={() => setScript({ lang: k, i: 0 })}>
                   {label}
@@ -264,7 +264,7 @@ export function CloneVoice({ onCloned }: { onCloned: (voiceId: string, name: str
 
 function ClipRow({ clip, playing, onPlay, onDelete, deleteLabel, extra }: { clip: Clip; playing: boolean; onPlay: () => void; onDelete: () => void; deleteLabel: string; extra?: ReactNode }) {
   return (
-    <li className="flex items-center gap-2 rounded-lg bg-white py-1.5 pl-1.5 pr-1">
+    <li className="flex items-center gap-2 rounded-lg bg-white py-1.5 ps-1.5 pe-1">
       <button className="icon-btn size-8 rounded-full" onClick={onPlay} aria-label={`${playing ? "Pause" : "Play"} ${clip.label}`}>
         {playing ? <Pause className="size-4 fill-current" /> : <Play className="size-4 fill-current" />}
       </button>
@@ -281,7 +281,7 @@ function ClipRow({ clip, playing, onPlay, onDelete, deleteLabel, extra }: { clip
 function RecordingBar({ seconds, stream, onStop }: { seconds: number; stream: MediaStream | null; onStop: () => void }) {
   const { t } = useI18n();
   return (
-    <div className="flex w-full items-center gap-3 rounded-full bg-white py-1.5 pl-1.5 pr-4" role="status" aria-label={t.cRecordingNow}>
+    <div className="flex w-full items-center gap-3 rounded-full bg-white py-1.5 ps-1.5 pe-4" role="status" aria-label={t.cRecordingNow}>
       <button className="grid size-8 shrink-0 place-items-center rounded-full bg-bad text-white" onClick={onStop} aria-label={t.cStop} title={t.cStop}>
         <Square className="size-3 fill-current" />
       </button>

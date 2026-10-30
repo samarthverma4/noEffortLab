@@ -82,7 +82,7 @@ export function CallsTab({ agent }: StudioProps) {
                 </button>
               ))}
             </div>
-            <button className="btn btn-ghost ml-auto !py-1 text-sm" onClick={sync} disabled={syncing || !agent.elevenAgentId}>
+            <button className="btn btn-ghost ms-auto !py-1 text-sm" onClick={sync} disabled={syncing || !agent.elevenAgentId}>
               <RefreshCw className={`size-4 ${syncing ? "animate-spin" : ""}`} /> {syncing ? "Checking…" : "Check for new calls"}
             </button>
           </div>
@@ -96,7 +96,7 @@ export function CallsTab({ agent }: StudioProps) {
               const Icon = CHANNEL_ICON[c.channel] ?? Globe;
               return (
                 <li key={c.id}>
-                  <button onClick={() => setParams({ tab: "calls", call: c.id })} className={`flex w-full items-start gap-3 rounded-xl p-3 text-left ${selectedId === c.id ? "bg-subtle" : "hover:bg-subtle"}`}>
+                  <button onClick={() => setParams({ tab: "calls", call: c.id })} className={`flex w-full items-start gap-3 rounded-xl p-3 text-start ${selectedId === c.id ? "bg-subtle" : "hover:bg-subtle"}`}>
                     <Icon className="mt-1 size-4 shrink-0 text-muted" aria-label={c.channel} />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
@@ -132,7 +132,7 @@ export function CallsTab({ agent }: StudioProps) {
                 <span>· {selected.sentiment}</span>
                 {selected.language && <span>· {langName(selected.language)}</span>}
                 <span>· {selected.channel}</span>
-                <button className="ml-auto p-1.5 hover:text-bad" aria-label="Delete call" onClick={() => del(selected)}>
+                <button className="ms-auto p-1.5 hover:text-bad" aria-label="Delete call" onClick={() => del(selected)}>
                   <Trash2 className="size-4" />
                 </button>
               </div>
@@ -164,7 +164,7 @@ export function CallsTab({ agent }: StudioProps) {
                   <li key={i} className={`rounded-lg px-3 py-1.5 ${turn.role === "agent" ? "bg-subtle" : "bg-fg text-white"}`}>
                     <span className="font-semibold">{turn.role === "agent" ? "Assistant" : "Caller"}: </span>
                     {turn.message}
-                    {turn.tool && <span className="mono ml-2 text-muted">[{turn.tool}]</span>}
+                    {turn.tool && <span className="mono ms-2 text-muted">[{turn.tool}]</span>}
                   </li>
                 ))}
               </ol>
@@ -185,7 +185,7 @@ export function CallsTab({ agent }: StudioProps) {
                 <span className="font-semibold">{b.name}</span>
                 <span className="mono text-muted">{b.phone}</span>
                 <span className="text-muted">{b.reason}</span>
-                <span className="ml-auto text-xs text-muted">{b.source === "calcom" ? "Cal.com" : "Demo calendar"}</span>
+                <span className="ms-auto text-xs text-muted">{b.source === "calcom" ? "Cal.com" : "Demo calendar"}</span>
               </li>
             ))}
           </ul>
@@ -198,7 +198,7 @@ export function CallsTab({ agent }: StudioProps) {
 function Metric({ label, value, alert, onClick }: { label: string; value: string; alert?: boolean; onClick?: () => void }) {
   const C = onClick ? "button" : "div";
   return (
-    <C onClick={onClick} className={`card p-3 text-left ${alert ? "border-bad bg-bad-soft" : ""}`}>
+    <C onClick={onClick} className={`card p-3 text-start ${alert ? "border-bad bg-bad-soft" : ""}`}>
       <dt className="text-sm text-muted">{label}</dt>
       <dd className={`font-display text-3xl font-semibold ${alert ? "text-bad" : ""}`}>{value}</dd>
     </C>

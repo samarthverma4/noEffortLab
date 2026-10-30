@@ -46,7 +46,7 @@ export function SettingsTab({ agent, save, setAgent }: StudioProps) {
     <div className="grid gap-6 md:grid-cols-[200px_1fr]">
       <nav className="flex gap-1 overflow-x-auto md:flex-col" aria-label="Settings sections">
         {SECTIONS.map(([k, label]) => (
-          <button key={k} onClick={() => setSection(k)} aria-current={section === k} className={`whitespace-nowrap rounded-xl px-3 py-2 text-left font-semibold ${section === k ? "bg-white text-fg" : "text-muted hover:text-fg"}`}>
+          <button key={k} onClick={() => setSection(k)} aria-current={section === k} className={`whitespace-nowrap rounded-xl px-3 py-2 text-start font-semibold ${section === k ? "bg-white text-fg" : "text-muted hover:text-fg"}`}>
             {label}
           </button>
         ))}
@@ -166,8 +166,8 @@ function Languages({ draft, set }: FormProps) {
             <li key={l.code}>
               <button onClick={() => toggle(l.code)} aria-pressed={i >= 0} className={`rounded-full border px-3 py-1.5 ${i >= 0 ? "border-fg bg-fg text-white" : "border-line"}`}>
                 {l.native}
-                {l.native !== l.name && <span className="ml-1 opacity-70">{l.name}</span>}
-                {i === 0 && <span className="ml-1.5 rounded bg-accent-soft px-1 text-xs text-fg">first</span>}
+                {l.native !== l.name && <span className="ms-1 opacity-70">{l.name}</span>}
+                {i === 0 && <span className="ms-1.5 rounded bg-accent-soft px-1 text-xs text-fg">first</span>}
               </button>
             </li>
           );

@@ -122,7 +122,7 @@ export function CampaignsTab({ agent }: StudioProps) {
               <li key={c.id} className="rounded-xl bg-subtle p-3">
                 <div className="flex items-center gap-2">
                   <p className="font-semibold">{c.name}</p>
-                  <span className="ml-auto rounded-full bg-white px-2 py-0.5 text-xs font-semibold capitalize">{c.status.replace(/_/g, " ")}</span>
+                  <span className="ms-auto rounded-full bg-white px-2 py-0.5 text-xs font-semibold capitalize">{c.status.replace(/_/g, " ")}</span>
                 </div>
                 <div className="mt-2 h-2 rounded-full bg-white">
                   <div className="h-2 rounded-full bg-ok" style={{ width: `${(done / Math.max(1, c.recipients.length)) * 100}%` }} />
@@ -137,7 +137,7 @@ export function CampaignsTab({ agent }: StudioProps) {
                       <li key={r.phone} className="mono flex gap-3">
                         <span>{r.phone}</span>
                         <span className="text-muted">{r.name}</span>
-                        <span className="ml-auto capitalize">{r.status.replace(/_/g, " ")}</span>
+                        <span className="ms-auto capitalize">{r.status.replace(/_/g, " ")}</span>
                       </li>
                     ))}
                   </ul>

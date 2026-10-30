@@ -124,7 +124,7 @@ function Conversation({ autoStart = false, onBrief, onTypeInstead }: Props) {
       </div>
 
       {v.turns.length > 0 && (
-        <div className="mt-8 w-full text-left">
+        <div className="mt-8 w-full text-start">
           {v.turns.length > 2 && (
             <button className="mb-2 flex items-center gap-1 text-sm text-muted hover:text-fg" onClick={() => setShowAll((s) => !s)} aria-expanded={showAll}>
               <ChevronDown className={`size-4 transition ${showAll ? "rotate-180" : ""}`} /> {t.transcript} ({v.turns.length})
@@ -132,7 +132,7 @@ function Conversation({ autoStart = false, onBrief, onTypeInstead }: Props) {
           )}
           <ol className="space-y-2" aria-label={t.transcript}>
             {turns.map((turn) => (
-              <li key={turn.id} className={`max-w-[88%] rounded-2xl px-4 py-2 text-[0.95rem] ${turn.role === "agent" ? "bg-subtle" : "ml-auto bg-primary text-white"}`}>
+              <li key={turn.id} className={`max-w-[88%] rounded-2xl px-4 py-2 text-[0.95rem] ${turn.role === "agent" ? "bg-subtle" : "ms-auto bg-primary text-white"}`}>
                 {turn.text}
               </li>
             ))}

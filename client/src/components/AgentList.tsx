@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { MoreHorizontal, Pin, PinOff, Pencil, Lock, LockOpen, Upload, Archive, Trash2, Check } from "lucide-react";
@@ -39,6 +39,16 @@ async function patch(a: AgentRecord, body: Partial<Pick<AgentRecord, "pinned" | 
   emitAgent({ agent: rec });
 }
 
+// Room the name leaves for the icons on its right, so a long name truncates instead of running
+// under them. At rest only the lock and a pinned pin show; on hover (or with the menu open) the
+// ⋯ and pin buttons are added. Widths: buttons 28px, lock 14px, gaps 2px, inset 4px.
+function pad(agent: AgentRecord, menu: boolean) {
+  const lock = agent.locked ? 18 : 0;
+  const rest = (agent.locked || agent.pinned ? 4 : 0) + lock + (agent.pinned ? 28 : 0) + 8;
+  const hover = 4 + lock + 58 + 8;
+  return { "--pad-rest": `${menu ? hover : rest}px`, "--pad-hover": `${hover}px` } as CSSProperties;
+}
+
 function AgentRow({ agent, onError }: { agent: AgentRecord; onError: (e: string | null) => void }) {
   const { t } = useI18n();
   const [menu, setMenu] = useState(false);
@@ -61,8 +71,9 @@ function AgentRow({ agent, onError }: { agent: AgentRecord; onError: (e: string 
     <li className="group relative">
       <NavLink
         to={`/agents/${agent.id}`}
+        style={pad(agent, menu)}
         className={({ isActive }) =>
-          `flex h-9 items-center gap-1.5 rounded-lg pl-2.5 text-[0.94rem] ${isActive || menu ? "bg-black/[0.06]" : "hover:bg-black/5"} ${agent.pinned || agent.locked ? "pr-16" : "pr-2.5 group-hover:pr-16 group-focus-within:pr-16"}`
+          `flex h-9 items-center gap-1.5 rounded-lg pl-2.5 pr-[var(--pad-rest)] text-[0.94rem] group-hover:pr-[var(--pad-hover)] group-focus-within:pr-[var(--pad-hover)] [@media(hover:none)]:pr-[var(--pad-hover)] ${isActive || menu ? "bg-black/[0.06]" : "hover:bg-black/5"}`
         }
       >
         <span className="truncate">{nameOf(agent)}</span>

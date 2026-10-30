@@ -28,6 +28,16 @@ async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Prom
 
 export async function runStressTest(rec: AgentRecord, count = 6, onProgress?: (done: number, total: number) => void): Promise<StressReport> {
   const personas = (await makePersonas(rec.config, count)).map((p, i) => ({ ...p, id: p.id || `p${i}` }));
+  // The grader needs the same facts the agent had, or correct quotes look invented.
+  const docs = await Promise.all(
+    rec.config.knowledge.map((k) =>
+      eleven()
+        .conversationalAi.knowledgeBase.documents.getContent(k.id)
+        .then((t) => `## ${k.name}\n${String(t).slice(0, 6000)}`)
+        .catch(() => ""),
+    ),
+  );
+  const knowledge = docs.filter(Boolean).join("\n\n").slice(0, 15000);
   let done = 0;
   const results = await pool(personas, 3, async (persona): Promise<PersonaResult> => {
     let transcript: PersonaResult["transcript"] = [];
@@ -49,7 +59,7 @@ export async function runStressTest(rec: AgentRecord, count = 6, onProgress?: (d
       engine = "fallback";
       transcript = await simulateText(systemPrompt(rec.config), rec.config.welcomeMessage, persona);
     }
-    const j = await judge(rec.config, persona.expectation, transcript);
+    const j = await judge(rec.config, persona.expectation, transcript, knowledge);
     onProgress?.(++done, personas.length);
     return { persona, passed: j.passed, score: Math.round(j.score), failures: j.failures, transcript, engine };
   });

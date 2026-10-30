@@ -42,10 +42,11 @@ export function systemPrompt(c: AgentConfig): string {
         ? `If the caller speaks another of these languages, switch with the language detection tool and continue in their language. `
         : "") +
       (c.hinglish ? `Callers often mix Hindi and English (Hinglish): reply in the same mix they use. ` : "") +
+      (c.languages.some((l) => l !== "en") ? `In Indian languages use simple, everyday words a caller would use at home; keep English only for words people normally say in English (appointment, doctor, OK). ` : "") +
       `If a caller speaks a language you do not support, apologise briefly in English and offer a human callback.`,
   );
   if (c.knowledge.length)
-    sections.push(`# Knowledge\nAnswer facts (prices, timings, menus, policies) only from your knowledge base. If it is not there, say you will check and offer a callback.`);
+    sections.push(`# Knowledge\nAnswer facts (prices, timings, menus, policies) only from your knowledge base, and quote prices exactly as written there. Never estimate or round a price. If it is not there, say the clinic will confirm and offer a callback.`);
   if (tools.length || c.handOff.enabled) {
     const lines: string[] = [];
     for (const t of tools) {
@@ -54,9 +55,13 @@ export function systemPrompt(c: AgentConfig): string {
       if (t.kind === "slack_notify") lines.push("- `notify_owner`: send the owner a short note when something needs their attention (complaint, urgent request, VIP).");
       if (t.kind === "webhook" && t.name) lines.push(`- \`${t.name}\`: ${t.description ?? ""}`);
     }
-    if (c.handOff.enabled)
+    if (c.handOff.enabled && c.handOff.phone)
       lines.push(
         `- \`transfer_to_number\`: transfer to a human when: ${c.handOff.conditions.join("; ")}; or when you are not confident you can help. Tell the caller you are connecting them first.`,
+      );
+    else if (c.handOff.enabled)
+      lines.push(
+        `- No live transfer is available. When ${c.handOff.conditions.join("; ") || "the caller asks for a human"}, do not say you are transferring: take their name and number, promise a call back from the team as soon as possible${tools.some((t) => t.kind === "slack_notify") ? ", and alert the owner with `notify_owner` (urgency high)" : ""}.`,
       );
     lines.push("- `end_call`: when the caller's need is met and they say goodbye.");
     sections.push(`# Tools\n${lines.join("\n")}`);
@@ -216,7 +221,7 @@ export function compile(c: AgentConfig, ctx: CompileContext) {
         temperature: 0.4,
         // SDK types the create body with output models; the wire shape is identical.
         tools: [...webhookTools(c, ctx), ...systemTools] as unknown as ElevenLabs.PromptAgentApiModelOutputToolsItem[],
-        knowledgeBase: c.knowledge.map((k) => ({ type: k.type, name: k.name, id: k.id, usageMode: "auto" })),
+        knowledgeBase: c.knowledge.map((k) => ({ type: k.type, name: k.name, id: k.id, usageMode: k.type === "text" ? "prompt" : "auto" })),
         rag: c.knowledge.length ? { enabled: true } : undefined,
         timezone: "Asia/Kolkata",
       },

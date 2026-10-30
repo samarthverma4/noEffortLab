@@ -6,14 +6,30 @@ import { getSetting, setSetting, type AgentRecord, type CallRecord, type Transcr
 let client: ElevenLabsClient | null = null;
 export const eleven = () => (client ??= new ElevenLabsClient({ apiKey: process.env.ELEVENLABS_API_KEY }));
 
+// Upstream errors arrive in several shapes: {detail: "text"}, {detail: {message, status}},
+// {detail: [{msg}]} from validation, or a flat {message, code, request_id}. Owners read this
+// text in the UI, so dig out the sentence instead of showing them the raw JSON.
+function humanBody(body: unknown): string | null {
+  if (!body) return null;
+  if (typeof body === "string") return body.trim() || null;
+  if (typeof body !== "object") return null;
+  const d = (body as { detail?: unknown }).detail ?? body;
+  if (typeof d === "string") return d.trim() || null;
+  if (Array.isArray(d)) {
+    const msgs = d.map((x) => (typeof x === "string" ? x : ((x as { msg?: unknown })?.msg as string))).filter((m): m is string => typeof m === "string" && Boolean(m.trim()));
+    return msgs.length ? msgs.join("; ") : null;
+  }
+  const m = (d as { message?: unknown }).message;
+  return typeof m === "string" && m.trim() ? m.trim() : null;
+}
+
 export function errText(e: unknown): string {
   const err = e as { body?: unknown; message?: string; statusCode?: number };
-  if (err?.body) {
-    const b = err.body as { detail?: unknown };
-    const d = b.detail ?? b;
-    return typeof d === "string" ? d : JSON.stringify(d).slice(0, 500);
-  }
-  return err?.message ?? String(e);
+  const human = humanBody(err?.body);
+  if (human) return human;
+  if (err?.message) return err.message;
+  // Nothing readable anywhere: the JSON is better than nothing, but keep it short.
+  return err?.body ? JSON.stringify(err.body).slice(0, 300) : String(e);
 }
 
 // ---------- Agents ----------

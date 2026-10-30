@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { compile, systemPrompt, ttsModel } from "../src/lib/compile.js";
 import { draftToConfig, type LlmDraft } from "../src/lib/builder.js";
 import { nextAllowedTime } from "../src/routes/agents.js";
+import { phoneConnectError } from "../src/routes/misc.js";
+import { errText } from "../src/lib/eleven.js";
 import { similarity } from "../src/routes/voices.js";
 
 const ctx = { appUrl: "https://vf.example", agentKey: "ag_test", toolSecret: "s3cret" };
@@ -126,4 +128,33 @@ test("English-first agents get a model ElevenLabs accepts", () => {
   assert.equal(ttsModel(c), "eleven_flash_v2", "English-only agent");
   c.languages = ["hi", "en"];
   assert.equal(ttsModel(c), "eleven_flash_v2_5", "Hindi-first agent keeps Flash v2.5");
+});
+
+test("upstream errors reach the owner as a sentence, never raw JSON", () => {
+  // The shape ElevenLabs returns when a Twilio number is not on the account.
+  const flat = { body: { type: "not_found", code: "phone_number_not_found", message: "Phone number +918273285234 not found in your Twilio account as either an incoming number or verified caller ID", status: "phone_not_found", request_id: "5ff270b6" } };
+  assert.match(errText(flat), /^Phone number \+918273285234 not found/);
+  assert.ok(!errText(flat).includes("request_id"), "no request id in the owner's face");
+  assert.ok(!errText(flat).includes("{"), "no JSON in the owner's face");
+  // The other shapes the API uses.
+  assert.equal(errText({ body: { detail: "plain string detail" } }), "plain string detail");
+  assert.equal(errText({ body: { detail: { status: "invalid", message: "Agent name is too long" } } }), "Agent name is too long");
+  assert.equal(errText({ body: { detail: [{ loc: ["body", "name"], msg: "field required" }] } }), "field required");
+  assert.equal(errText(new Error("socket hang up")), "socket hang up");
+});
+
+test("connecting a phone number explains what to do next", () => {
+  const notFound = "Phone number +918273285234 not found in your Twilio account as either an incoming number or verified caller ID";
+  // +91 on Twilio is the common mistake: Exotel is the Indian path, and the app has a tab for it.
+  const indian = phoneConnectError("twilio", "+918273285234", notFound);
+  assert.match(indian, /Exotel/);
+  assert.ok(!indian.includes("verified caller ID"), "replaced, not appended to, the raw message");
+  // A US number on Twilio is a genuine typo/credentials problem, so no Exotel advice.
+  const us = phoneConnectError("twilio", "+14155550123", notFound);
+  assert.ok(!us.includes("Exotel"));
+  assert.match(us, /country code/);
+  assert.match(phoneConnectError("twilio", "+14155550123", "Unauthorized: invalid token"), /credentials/i);
+  assert.match(phoneConnectError("exotel", "+918047000000", "phone number already in use"), /already connected/);
+  // Anything unrecognised still reaches the owner rather than being swallowed.
+  assert.equal(phoneConnectError("twilio", "+14155550123", "Service temporarily unavailable"), "Service temporarily unavailable");
 });

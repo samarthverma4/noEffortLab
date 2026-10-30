@@ -1,7 +1,7 @@
 import { Router } from "express";
 import multer from "multer";
 import { architectAgentId } from "../lib/architect.js";
-import { eleven, sessionCredentials, transcribe } from "../lib/eleven.js";
+import { eleven, errText, sessionCredentials, transcribe } from "../lib/eleven.js";
 import { builderModel, builderProvider, hasBuilder } from "../lib/builder.js";
 import { env, isPublicUrl } from "../lib/env.js";
 import { sessionVars } from "../lib/memory.js";
@@ -44,24 +44,46 @@ misc.get("/phone-numbers", h(async (_req, res) => {
   res.json(nums.map((n) => ({ id: n.phoneNumberId, number: n.phoneNumber, label: n.label, provider: n.provider, agentId: (n as { assignedAgent?: { agentId?: string } }).assignedAgent?.agentId ?? null })));
 }));
 
+// Connecting a number fails for a handful of ordinary reasons. Turn each into something the
+// owner can act on; anything unrecognised falls back to the provider's own sentence.
+export function phoneConnectError(provider: string, phoneNumber: string, raw: string): string {
+  const name = provider === "exotel" ? "Exotel" : "Twilio";
+  if (/not ?found|no such/i.test(raw)) {
+    // The usual cause for +91: Twilio does not sell Indian voice numbers, Exotel does.
+    if (provider !== "exotel" && phoneNumber.startsWith("+91"))
+      return `${phoneNumber} is not in your Twilio account. Indian numbers normally come from Exotel: switch to the “Exotel (India +91)” tab above and connect it there. If it really is a Twilio number, check it is typed exactly as Twilio shows it, and that the Account SID and auth token belong to the account that owns it.`;
+    return `${phoneNumber} is not in your ${name} account. Check it is typed exactly as ${name} shows it (with the country code), and that the credentials belong to the account that owns the number.`;
+  }
+  if (/already|in use|duplicate|exists/i.test(raw)) return `${phoneNumber} is already connected. Close this form and pick it from the list above.`;
+  if (/auth|credential|unauthori[sz]ed|forbidden|invalid.*(sid|token|key)|(sid|token|key).*invalid/i.test(raw))
+    return `${name} did not accept those credentials. Copy the SID and token again from the ${name} console, and make sure there are no extra spaces.`;
+  if (/not a voice|voice.*not|sms only|capab/i.test(raw)) return `${phoneNumber} cannot take voice calls. Use a number with voice enabled in ${name}.`;
+  return raw;
+}
+
 misc.post("/phone-numbers", h(async (req, res) => {
   const b = req.body ?? {};
-  if (!/^\+[1-9]\d{7,14}$/.test(String(b.phoneNumber ?? ""))) throw bad("Number must include the country code, e.g. +14155550123 or +918047xxxxxx");
+  const phoneNumber = String(b.phoneNumber ?? "").replace(/[\s-]/g, "");
+  if (!/^\+[1-9]\d{7,14}$/.test(phoneNumber)) throw bad("Number must include the country code, e.g. +14155550123 or +918047xxxxxx");
   const label = String(b.label || "noEffortLabs number");
-  const r =
-    b.provider === "exotel"
-      ? await eleven().conversationalAi.phoneNumbers.create({
-          provider: "exotel",
-          phoneNumber: b.phoneNumber,
-          label,
-          accountSid: b.accountSid,
-          apiKey: b.apiKey,
-          apiToken: b.apiToken,
-          apiSubdomain: b.apiSubdomain || "api.exotel.com",
-          appId: b.appId,
-        })
-      : await eleven().conversationalAi.phoneNumbers.create({ provider: "twilio", phoneNumber: b.phoneNumber, label, sid: b.sid, token: b.token });
-  res.json(r);
+  try {
+    const r =
+      b.provider === "exotel"
+        ? await eleven().conversationalAi.phoneNumbers.create({
+            provider: "exotel",
+            phoneNumber,
+            label,
+            accountSid: b.accountSid,
+            apiKey: b.apiKey,
+            apiToken: b.apiToken,
+            apiSubdomain: b.apiSubdomain || "api.exotel.com",
+            appId: b.appId,
+          })
+        : await eleven().conversationalAi.phoneNumbers.create({ provider: "twilio", phoneNumber, label, sid: b.sid, token: b.token });
+    res.json(r);
+  } catch (e) {
+    throw bad(phoneConnectError(String(b.provider ?? "twilio"), phoneNumber, errText(e)));
+  }
 }));
 
 // Public share link (/talk/:slug) and the embeddable widget: only agents that are live.

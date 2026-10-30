@@ -68,6 +68,33 @@ async function structured<T extends z.ZodType>(schema: T, system: string, user: 
   return res.parsed_output as z.infer<T>;
 }
 
+// Photos of price lists, menus or notice boards: ElevenLabs knowledge only takes documents, so
+// the builder model transcribes the photo into text first. Returns "" when nothing is readable.
+export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
+const PHOTO_PROMPT =
+  "Transcribe every piece of business information in this photo (prices, services, menu items, timings, addresses, phone numbers, policies) as plain text a phone assistant can quote from. Keep the original language and numbers exactly. Use short lines; keep table rows together. Do not add anything that is not in the photo. If there is no readable business information, reply with exactly NONE.";
+export async function readPhoto(data: Buffer, mime: (typeof PHOTO_TYPES)[number]): Promise<string> {
+  let text: string;
+  if (builderProvider() === "azure") {
+    const r = await azure().responses.create({
+      model: process.env.AZURE_OPENAI_DEPLOYMENT!,
+      input: [{ role: "user", content: [{ type: "input_text", text: PHOTO_PROMPT }, { type: "input_image", image_url: `data:${mime};base64,${data.toString("base64")}`, detail: "high" }] }],
+      reasoning: { effort: "low" },
+    });
+    text = r.output_text;
+  } else {
+    const r = await anthropic().messages.create({
+      model: CLAUDE_MODEL,
+      max_tokens: 4000,
+      output_config: { effort: "low" },
+      messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: mime, data: data.toString("base64") } }, { type: "text", text: PHOTO_PROMPT }] }],
+    });
+    text = r.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+  }
+  text = text.trim();
+  return text === "NONE" ? "" : text;
+}
+
 // Plain-text reply for the text-only fallback simulation.
 async function say(system: string, history: Turn[]): Promise<string> {
   if (builderProvider() === "azure") {

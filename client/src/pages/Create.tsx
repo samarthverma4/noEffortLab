@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Mic, Square, ArrowUp, Loader2, Home, CalendarDays, Headphones, Handshake, Wallet, Plus, AudioLines, ChevronDown, Sparkles, Keyboard, type LucideIcon } from "lucide-react";
+import { Mic, Square, ArrowUp, Loader2, Home, CalendarDays, Headphones, Handshake, Wallet, Plus, AudioLines, ChevronDown, Keyboard, Paperclip, FileText, Image as ImageIcon, X, type LucideIcon } from "lucide-react";
 import { api, type AgentRecord } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import type { Turn } from "../lib/useVoiceSession";
@@ -13,6 +13,11 @@ import { BRIEF_MAX } from "../../../server/src/lib/schema";
 
 const STARTER_ICONS: Record<string, LucideIcon> = { lead_generation: Home, appointments: CalendarDays, support: Headphones, negotiation: Handshake, collections: Wallet };
 const MIN_BRIEF = 10;
+// What the knowledge base takes; photos are read into text on the server.
+const FILE_ACCEPT = ".pdf,.docx,.txt,.md,.html,.htm,.epub,image/jpeg,image/png,image/webp";
+const FILE_OK = /\.(pdf|docx|txt|md|html?|epub|jpe?g|png|webp)$/i;
+const MAX_FILES = 5;
+const MAX_FILE_MB = 20;
 
 // IDLE/DESCRIBING -> LISTENING (optional) -> EXTRACTING -> AUTO_FILLING -> REVIEW -> CREATING -> studio.
 // Errors keep the stage and everything entered, with a retry.
@@ -27,6 +32,7 @@ export function Create() {
   const [error, setError] = useState<string | null>(null);
   const [creatingStep, setCreatingStep] = useState(0);
   const [autoTalk, setAutoTalk] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
   const extractId = useRef(0);
 
   const extract = async (text: string) => {
@@ -55,7 +61,14 @@ export function Create() {
     const timer = setInterval(() => setCreatingStep((s) => Math.min(s + 1, 2)), 4000);
     try {
       const rec = await api<AgentRecord>("/agents", { method: "POST", json: { brief, draft: formToDraft(form, draft) } });
-      nav(`/agents/${rec.id}?new=1`);
+      // The agent exists now; a file that fails is reported in the studio rather than blocking it.
+      let missed = 0;
+      for (const f of files) {
+        const fd = new FormData();
+        fd.append("file", f);
+        await api(`/agents/${rec.id}/knowledge`, { method: "POST", body: fd }).catch(() => missed++);
+      }
+      nav(`/agents/${rec.id}?new=1${missed ? `&missed=${missed}` : ""}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setStage("review");
@@ -120,7 +133,7 @@ export function Create() {
   return (
     <>
       {modeSwitch}
-      <Describe brief={brief} setBrief={setBrief} onCreate={() => extract(brief.trim())} onTalk={() => {
+      <Describe brief={brief} setBrief={setBrief} files={files} setFiles={setFiles} onCreate={() => extract(brief.trim())} onTalk={() => {
           setAutoTalk(true);
           setStage("conversation");
         }}
@@ -150,10 +163,30 @@ function ModeSwitch({ talk, onChange }: { talk: boolean; onChange: (talk: boolea
   );
 }
 
-function Describe({ brief, setBrief, onCreate, onTalk }: { brief: string; setBrief: (s: string) => void; onCreate: () => void; onTalk: () => void }) {
+type DescribeProps = { brief: string; setBrief: (s: string) => void; files: File[]; setFiles: (f: File[]) => void; onCreate: () => void; onTalk: () => void };
+
+function Describe({ brief, setBrief, files, setFiles, onCreate, onTalk }: DescribeProps) {
   const { t, lang, setLang } = useI18n();
   const box = useRef<HTMLTextAreaElement | null>(null);
   const [dictateErr, setDictateErr] = useState<string | null>(null);
+  const [fileErr, setFileErr] = useState<string | null>(null);
+
+  const addFiles = (picked: File[]) => {
+    const fits = (f: File) => FILE_OK.test(f.name) && f.size <= MAX_FILE_MB * 1024 * 1024;
+    const bad = picked.find((f) => !FILE_OK.test(f.name));
+    const big = picked.find((f) => f.size > MAX_FILE_MB * 1024 * 1024);
+    const next = [...files, ...picked.filter((f) => fits(f) && !files.some((g) => g.name === f.name && g.size === f.size))];
+    setFiles(next.slice(0, MAX_FILES));
+    setFileErr(
+      bad
+        ? t.fileType.replace("{name}", bad.name)
+        : big
+          ? t.fileTooBig.replace("{name}", big.name).replace("{mb}", String(MAX_FILE_MB))
+          : next.length > MAX_FILES
+            ? t.fileTooMany.replace("{n}", String(MAX_FILES))
+            : null,
+    );
+  };
   const ready = brief.trim().length >= MIN_BRIEF;
   const empty = brief.trim().length === 0;
 
@@ -162,55 +195,73 @@ function Describe({ brief, setBrief, onCreate, onTalk }: { brief: string; setBri
       <h1 className="text-balance text-center text-[1.6rem] font-medium leading-tight tracking-[-0.02em] sm:text-[1.95rem]">{t.heroTitle}</h1>
 
       <form
-        className="prompt-pill mt-7 flex items-end gap-1 p-2"
+        className="prompt-pill mt-7 p-2"
         onSubmit={(e) => {
           e.preventDefault();
           if (ready) onCreate();
         }}
       >
-        <PlusMenu onTalk={onTalk} />
-        <label htmlFor="brief" className="sr-only">
-          {t.heroTitle}
-        </label>
-        <textarea
-          id="brief"
-          ref={box}
-          value={brief}
-          onChange={(e) => setBrief(e.target.value.slice(0, BRIEF_MAX))}
-          onKeyDown={(e) => {
-            // Enter creates, Shift+Enter is a new line; never submit mid-IME composition (Hindi input).
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              if (ready) onCreate();
-            }
-          }}
-          placeholder={t.pillPlaceholder}
-          rows={1}
-          className="block max-h-60 min-h-10 flex-1 resize-none self-center bg-transparent px-1.5 py-2 text-[1rem] leading-6 outline-none [field-sizing:content] placeholder:text-muted/80"
-        />
-        <span className="flex shrink-0 items-center gap-0.5">
-          <label className="relative hidden items-center sm:flex">
-            <span className="sr-only">{t.uiLanguage}</span>
-            <select value={lang} onChange={(e) => setLang(e.target.value as typeof lang)} className="h-10 cursor-pointer appearance-none rounded-full bg-transparent pl-3 pr-7 text-[0.94rem] text-muted outline-none hover:bg-subtle">
-              <option value="en">English</option>
-              <option value="hi">हिन्दी</option>
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-2 size-4 text-muted" />
+        {files.length > 0 && (
+          <ul className="flex flex-wrap gap-2 px-1.5 pb-1.5 pt-1" aria-label={t.addFiles}>
+            {files.map((f) => {
+              const Icon = f.type.startsWith("image/") ? ImageIcon : FileText;
+              return (
+                <li key={f.name + f.size} className="flex max-w-60 items-center gap-2 rounded-xl border border-line bg-subtle py-1.5 pl-2.5 pr-1 text-sm">
+                  <Icon className="size-4 shrink-0 text-muted" />
+                  <span className="truncate">{f.name}</span>
+                  <button type="button" className="icon-btn !size-6 !rounded-md" onClick={() => setFiles(files.filter((g) => g !== f))} aria-label={`${t.removeFile} ${f.name}`}>
+                    <X className="size-3.5" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <div className="flex items-end gap-1">
+          <PlusMenu onPick={addFiles} />
+          <label htmlFor="brief" className="sr-only">
+            {t.heroTitle}
           </label>
-          <Dictate lang={lang} onError={setDictateErr} onText={(txt) => setBrief((brief ? `${brief} ${txt}` : txt).slice(0, BRIEF_MAX))} />
-          {empty ? (
-            <button type="button" className="talk-btn grid size-10 place-items-center rounded-full" onClick={onTalk} aria-label={t.talkToAgent} title={t.talkToAgent}>
-              <AudioLines className="size-5" />
-            </button>
-          ) : (
-            <button className="grid size-10 place-items-center rounded-full bg-primary text-white transition disabled:opacity-30" disabled={!ready} aria-label={t.sendCreate} title={ready ? t.sendCreate : t.needMore}>
-              <ArrowUp className="size-5" />
-            </button>
-          )}
-        </span>
+          <textarea
+            id="brief"
+            ref={box}
+            value={brief}
+            onChange={(e) => setBrief(e.target.value.slice(0, BRIEF_MAX))}
+            onKeyDown={(e) => {
+              // Enter creates, Shift+Enter is a new line; never submit mid-IME composition (Hindi input).
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                if (ready) onCreate();
+              }
+            }}
+            placeholder={t.pillPlaceholder}
+            rows={1}
+            className="block max-h-60 min-h-10 flex-1 resize-none self-center bg-transparent px-1.5 py-2 text-[1rem] leading-6 outline-none [field-sizing:content] placeholder:text-muted/80"
+          />
+          <span className="flex shrink-0 items-center gap-0.5">
+            <label className="relative hidden items-center sm:flex">
+              <span className="sr-only">{t.uiLanguage}</span>
+              <select value={lang} onChange={(e) => setLang(e.target.value as typeof lang)} className="h-10 cursor-pointer appearance-none rounded-full bg-transparent pl-3 pr-7 text-[0.94rem] text-muted outline-none hover:bg-subtle">
+                <option value="en">English</option>
+                <option value="hi">हिन्दी</option>
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2 size-4 text-muted" />
+            </label>
+            <Dictate lang={lang} onError={setDictateErr} onText={(txt) => setBrief((brief ? `${brief} ${txt}` : txt).slice(0, BRIEF_MAX))} />
+            {empty ? (
+              <button type="button" className="talk-btn grid size-10 place-items-center rounded-full" onClick={onTalk} aria-label={t.talkToAgent} title={t.talkToAgent}>
+                <AudioLines className="size-5" />
+              </button>
+            ) : (
+              <button className="grid size-10 place-items-center rounded-full bg-primary text-white transition disabled:opacity-30" disabled={!ready} aria-label={t.sendCreate} title={ready ? t.sendCreate : t.needMore}>
+                <ArrowUp className="size-5" />
+              </button>
+            )}
+          </span>
+        </div>
       </form>
       <div className="mt-1.5 flex min-h-5 justify-between px-5 text-xs" aria-live="polite">
-        <span className="text-bad">{dictateErr}</span>
+        <span className="text-bad">{fileErr ?? dictateErr}</span>
         {brief.length > BRIEF_MAX - 150 && <span className={`mono ${brief.length >= BRIEF_MAX ? "text-bad" : "text-muted"}`}>{brief.length}/{BRIEF_MAX}</span>}
       </div>
 
@@ -238,14 +289,12 @@ function Describe({ brief, setBrief, onCreate, onTalk }: { brief: string; setBri
   );
 }
 
-// "+" in the pill: the less common ways to start.
-function PlusMenu({ onTalk }: { onTalk: () => void }) {
+// "+" in the pill: attach documents or photos that become the agent's knowledge.
+function PlusMenu({ onPick }: { onPick: (files: File[]) => void }) {
   const { t } = useI18n();
-  const nav = useNavigate();
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
+  const input = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent | KeyboardEvent) => {
@@ -259,32 +308,35 @@ function PlusMenu({ onTalk }: { onTalk: () => void }) {
     };
   }, [open]);
 
-  const sample = async () => {
-    setBusy(true);
-    setErr(null);
-    try {
-      const rec = await api<AgentRecord>("/agents/sample", { method: "POST" });
-      nav(`/agents/${rec.id}`);
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e));
-      setBusy(false);
-    }
-  };
-
   return (
     <div ref={root} className="relative shrink-0">
       <button type="button" className="icon-btn !size-10 !rounded-full" onClick={() => setOpen((o) => !o)} aria-label={t.plusMenu} aria-expanded={open} aria-haspopup="menu">
         <Plus className="size-5" />
       </button>
+      <input
+        ref={input}
+        type="file"
+        multiple
+        accept={FILE_ACCEPT}
+        className="hidden"
+        onChange={(e) => {
+          onPick([...(e.target.files ?? [])]);
+          e.target.value = ""; // so picking the same file again still fires
+        }}
+      />
       {open && (
-        <div role="menu" className="absolute bottom-12 left-0 z-20 w-64 rounded-2xl border border-line bg-white p-1.5 shadow-lg">
-          <button role="menuitem" type="button" className="side-item w-full" onClick={() => (setOpen(false), onTalk())}>
-            <AudioLines className="size-[18px]" /> {t.talkToAgent}
+        <div role="menu" className="absolute left-0 top-12 z-20 rounded-2xl border border-line bg-white p-1.5 shadow-lg">
+          <button
+            role="menuitem"
+            type="button"
+            className="side-item w-full whitespace-nowrap !pr-4"
+            onClick={() => {
+              setOpen(false);
+              input.current?.click();
+            }}
+          >
+            <Paperclip className="size-[18px] text-muted" /> {t.addFiles} <span className="text-muted">{t.addFilesSub}</span>
           </button>
-          <button role="menuitem" type="button" className="side-item w-full" onClick={sample} disabled={busy}>
-            {busy ? <Loader2 className="size-[18px] animate-spin" /> : <Sparkles className="size-[18px]" />} {busy ? t.sideSampleBusy : t.sideSample}
-          </button>
-          {err && <p className="px-2.5 pb-1 text-xs text-bad">{err}</p>}
         </div>
       )}
     </div>

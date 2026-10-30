@@ -72,6 +72,11 @@ export function Studio() {
       {params.get("new") && live && (
         <p className="mt-3 rounded-xl bg-ok-soft px-4 py-3 text-ok">Your assistant is ready. Press “{t.startCall}” and say hello.</p>
       )}
+      {params.get("missed") && (
+        <p role="alert" className="mt-3 rounded-xl bg-bad-soft px-4 py-3 text-sm text-bad">
+          {t.filesMissed.replace("{n}", params.get("missed")!)}
+        </p>
+      )}
 
       <nav className="mt-5 flex gap-1 overflow-x-auto border-b border-line" role="tablist">
         {TABS.map((k) => (

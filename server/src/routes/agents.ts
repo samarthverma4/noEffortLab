@@ -2,7 +2,7 @@ import { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
 import { nanoid } from "nanoid";
-import { applyEdit, draftFromBrief, draftToConfig, hasBuilder, LlmDraftSchema } from "../lib/builder.js";
+import { applyEdit, draftFromBrief, draftToConfig, hasBuilder, LlmDraftSchema, PHOTO_TYPES, readPhoto } from "../lib/builder.js";
 import { eleven, listConversations, recommendVoice, sessionCredentials } from "../lib/eleven.js";
 import { ingestConversation } from "../lib/ingest.js";
 import { sessionVars } from "../lib/memory.js";
@@ -91,12 +91,19 @@ agents.post("/:id/restore", h(async (req, res) => {
   res.json(await saveConfig(rec, v.config, `Restored version from ${new Date(v.at).toLocaleString("en-IN")}`));
 }));
 
-// Knowledge base: file (PDF, DOCX, TXT...), URL or pasted text -> ElevenLabs KB -> attached with RAG.
+// Knowledge base: file (PDF, DOCX, TXT...), photo (read into text), URL or pasted text -> ElevenLabs KB.
 agents.post("/:id/knowledge", upload.single("file"), h(async (req, res) => {
   const rec = await loadAgent(res, req.params.id);
   const kb = eleven().conversationalAi.knowledgeBase.documents;
   let doc: { id: string; name: string; type: "file" | "url" | "text" };
-  if (req.file) {
+  if (req.file && (PHOTO_TYPES as readonly string[]).includes(req.file.mimetype)) {
+    if (!hasBuilder()) throw bad("Reading photos needs the builder model. Upload a PDF or text file instead.");
+    const name = req.file.originalname.slice(0, 80);
+    const text = await readPhoto(req.file.buffer, req.file.mimetype as (typeof PHOTO_TYPES)[number]);
+    if (!text) throw bad(`Couldn't read any prices, timings or other details in ${name}. Try a sharper photo.`);
+    const r = await kb.createFromText({ text: text.slice(0, 100_000), name });
+    doc = { id: r.id, name, type: "text" };
+  } else if (req.file) {
     const name = req.file.originalname.slice(0, 80);
     const r = await kb.createFromFile({ file: new File([new Uint8Array(req.file.buffer)], name, { type: req.file.mimetype }), name });
     doc = { id: r.id, name, type: "file" };

@@ -14,6 +14,7 @@ import { Create } from "./pages/Create";
 import { Agents } from "./pages/Agents";
 import { Studio } from "./pages/Studio";
 import { Talk } from "./pages/Talk";
+import { Voices } from "./pages/Voices";
 
 const router = createBrowserRouter([
   {
@@ -22,6 +23,7 @@ const router = createBrowserRouter([
       { path: "/", element: <Create /> },
       { path: "/agents", element: <Agents /> },
       { path: "/agents/:id", element: <Studio /> },
+      { path: "/voices", element: <Voices /> },
     ],
   },
   { path: "/talk/:slug", element: <Talk mode="page" /> },

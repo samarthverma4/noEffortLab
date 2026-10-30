@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { SquarePen, Search, LibraryBig, Sparkles, Languages, PanelLeftClose, PanelLeftOpen, Menu, X, Loader2, type LucideIcon } from "lucide-react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { SquarePen, Search, LibraryBig, MicVocal, Languages, PanelLeftClose, PanelLeftOpen, Menu, X, type LucideIcon } from "lucide-react";
 import { api, type AgentRecord, type Status } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { OrbDot } from "./Orb";
@@ -161,7 +161,7 @@ function SidebarBody({
       <nav className="space-y-0.5 px-2 pt-1" aria-label="Main">
         <SideLink to="/" end icon={SquarePen} label={t.newAssistant} />
         <SideLink to="/agents" end icon={LibraryBig} label={t.myAssistants} />
-        <SampleItem />
+        <SideLink to="/voices" icon={MicVocal} label={t.sideVoices} />
         <button className="side-item w-full" onClick={() => setLang(lang === "en" ? "hi" : "en")} aria-label={t.uiLanguage}>
           <Languages className="size-[18px]" /> {lang === "en" ? "हिन्दी" : "English"}
         </button>
@@ -213,6 +213,7 @@ function Rail({ onExpand, onSearch }: { onExpand: () => void; onSearch: () => vo
           <Search className="size-[18px]" />
         </button>
         <RailLink to="/agents" icon={LibraryBig} label={t.myAssistants} />
+        <RailLink to="/voices" icon={MicVocal} label={t.sideVoices} />
       </nav>
       <div className="mt-auto">
         <Avatar />
@@ -234,36 +235,6 @@ function RailLink({ to, icon: Icon, label }: { to: string; icon: LucideIcon; lab
     <NavLink to={to} end className={({ isActive }) => `icon-btn !size-10 ${isActive ? "bg-black/[0.06]" : ""}`} aria-label={label} title={label}>
       <Icon className="size-[18px]" />
     </NavLink>
-  );
-}
-
-function SampleItem() {
-  const { t } = useI18n();
-  const nav = useNavigate();
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  return (
-    <>
-      <button
-        className="side-item w-full"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          setErr(null);
-          try {
-            const rec = await api<AgentRecord>("/agents/sample", { method: "POST" });
-            nav(`/agents/${rec.id}`);
-          } catch (e) {
-            setErr(e instanceof Error ? e.message : String(e));
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        {busy ? <Loader2 className="size-[18px] animate-spin" /> : <Sparkles className="size-[18px]" />} {busy ? t.sideSampleBusy : t.sideSample}
-      </button>
-      {err && <p className="px-2.5 text-xs text-bad">{err}</p>}
-    </>
   );
 }
 

@@ -2,7 +2,7 @@ import { Router } from "express";
 import multer from "multer";
 import { nanoid } from "nanoid";
 import { adoptVoice, eleven, searchVoices, transcribe, ttsPreview } from "../lib/eleven.js";
-import { put, type ConsentRecord } from "../lib/store.js";
+import { list, put, type ConsentRecord } from "../lib/store.js";
 import { bad, h, workspace } from "../lib/server.js";
 
 export const voices = Router();
@@ -32,6 +32,12 @@ voices.post("/adopt", h(async (req, res) => {
 }));
 
 // ---------- Voice cloning with consent ----------
+
+// Voices this workspace cloned; the consent record is the proof of permission, so it is the list.
+voices.get("/cloned", h(async (_req, res) => {
+  const all = await list<ConsentRecord>("consents", workspace(res));
+  res.json(all.sort((x, y) => y.at.localeCompare(x.at)).map(({ voiceId, voiceName, speaker, at }) => ({ voiceId, voiceName, speaker, at })));
+}));
 
 const WORDS = ["mango", "river", "lantern", "monsoon", "peacock", "saffron", "harbour", "jasmine", "kite", "tabla", "banyan", "chai"];
 function twoWords() {

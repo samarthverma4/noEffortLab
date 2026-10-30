@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { MoreHorizontal, Pin, PinOff, Pencil, Lock, LockOpen, Upload, Archive, Trash2, Check } from "lucide-react";
 import { api, type AgentRecord } from "../lib/api";
 import { useI18n } from "../lib/i18n";
@@ -19,7 +19,7 @@ export function AgentList({ agents, query }: { agents: AgentRecord[] | null; que
 
   return (
     <>
-      <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pb-3">
+      <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden pb-3">
         {agents && shown.length === 0 && <li className="px-2.5 py-1.5 text-sm text-muted">{t.sideNoAgents}</li>}
         {shown.map((a) => (
           <AgentRow key={a.id} agent={a} onError={setErr} />
@@ -39,15 +39,8 @@ async function patch(a: AgentRecord, body: Partial<Pick<AgentRecord, "pinned" | 
   emitAgent({ agent: rec });
 }
 
-// Room the name leaves for the icons on its right, so a long name truncates instead of running
-// under them. At rest only the lock and a pinned pin show; on hover (or with the menu open) the
-// ⋯ and pin buttons are added. Widths: buttons 28px, lock 14px, gaps 2px, inset 4px.
-function pad(agent: AgentRecord, menu: boolean) {
-  const lock = agent.locked ? 18 : 0;
-  const rest = (agent.locked || agent.pinned ? 4 : 0) + lock + (agent.pinned ? 28 : 0) + 8;
-  const hover = 4 + lock + 58 + 8;
-  return { "--pad-rest": `${menu ? hover : rest}px`, "--pad-hover": `${hover}px` } as CSSProperties;
-}
+// Shown on hover, on keyboard focus anywhere in the row, and always on touch screens.
+const HOVER_ONLY = "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100";
 
 function AgentRow({ agent, onError }: { agent: AgentRecord; onError: (e: string | null) => void }) {
   const { t } = useI18n();
@@ -55,6 +48,7 @@ function AgentRow({ agent, onError }: { agent: AgentRecord; onError: (e: string 
   const [renaming, setRenaming] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const more = useRef<HTMLButtonElement | null>(null);
+  const active = Boolean(useMatch(`/agents/${agent.id}`));
 
   const run = async (fn: () => Promise<void>) => {
     onError(null);
@@ -67,33 +61,34 @@ function AgentRow({ agent, onError }: { agent: AgentRecord; onError: (e: string 
 
   if (renaming) return <RenameRow agent={agent} onDone={(name) => (setRenaming(false), name && run(() => patch(agent, { name })))} />;
 
+  // Two regions: the name (a link that shrinks and truncates) and a fixed-width action area. The
+  // hover-only buttons fade in with opacity, so they keep their space at rest: hovering never
+  // changes where the name truncates, and nothing is positioned on top of the text.
   return (
-    <li className="group relative">
-      <NavLink
-        to={`/agents/${agent.id}`}
-        style={pad(agent, menu)}
-        className={({ isActive }) =>
-          `flex h-9 items-center gap-1.5 rounded-lg pl-2.5 pr-[var(--pad-rest)] text-[0.94rem] group-hover:pr-[var(--pad-hover)] group-focus-within:pr-[var(--pad-hover)] [@media(hover:none)]:pr-[var(--pad-hover)] ${isActive || menu ? "bg-black/[0.06]" : "hover:bg-black/5"}`
-        }
-      >
-        <span className="truncate">{nameOf(agent)}</span>
-      </NavLink>
-      <span className="absolute inset-y-0 right-1 flex items-center gap-0.5">
-        {agent.locked && <Lock className="mr-0.5 size-3.5 text-muted" aria-label={t.mLocked} />}
-        <span className={`flex items-center gap-0.5 ${menu ? "" : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"}`}>
-          <button ref={more} className="icon-btn !size-7 !rounded-md" onClick={() => setMenu((m) => !m)} aria-label={t.mMore.replace("{name}", nameOf(agent))} aria-haspopup="menu" aria-expanded={menu}>
+    <li className="group">
+      <div className={`flex h-9 min-w-0 items-center rounded-lg ${active || menu ? "bg-black/[0.06]" : "hover:bg-black/5"}`}>
+        <NavLink to={`/agents/${agent.id}`} className="flex h-full min-w-0 flex-1 items-center rounded-lg pl-2.5 pr-1 text-[0.94rem]">
+          <span className="truncate">{nameOf(agent)}</span>
+        </NavLink>
+        <span className="flex shrink-0 items-center gap-0.5 pr-1">
+          {agent.locked && (
+            <span className="grid size-5 place-items-center text-muted" title={t.mLocked}>
+              <Lock className="size-3.5" aria-label={t.mLocked} />
+            </span>
+          )}
+          <button ref={more} className={`icon-btn size-7 rounded-md ${menu ? "" : HOVER_ONLY}`} onClick={() => setMenu((m) => !m)} aria-label={t.mMore.replace("{name}", nameOf(agent))} aria-haspopup="menu" aria-expanded={menu}>
             <MoreHorizontal className="size-4" />
           </button>
+          <button
+            className={`icon-btn size-7 rounded-md ${agent.pinned || menu ? "" : HOVER_ONLY}`}
+            onClick={() => run(() => patch(agent, { pinned: !agent.pinned }))}
+            aria-label={agent.pinned ? t.mUnpin : t.mPin}
+            title={agent.pinned ? t.mUnpin : t.mPin}
+          >
+            <Pin className={`size-4 ${agent.pinned ? "fill-current text-fg" : ""}`} />
+          </button>
         </span>
-        <button
-          className={`icon-btn !size-7 !rounded-md ${agent.pinned || menu ? "" : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"}`}
-          onClick={() => run(() => patch(agent, { pinned: !agent.pinned }))}
-          aria-label={agent.pinned ? t.mUnpin : t.mPin}
-          title={agent.pinned ? t.mUnpin : t.mPin}
-        >
-          <Pin className={`size-4 ${agent.pinned ? "fill-current text-fg" : ""}`} />
-        </button>
-      </span>
+      </div>
 
       {menu && (
         <RowMenu

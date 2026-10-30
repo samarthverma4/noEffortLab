@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compile, systemPrompt } from "../src/lib/compile.js";
+import { compile, systemPrompt, ttsModel } from "../src/lib/compile.js";
 import { draftToConfig, type LlmDraft } from "../src/lib/builder.js";
 import { nextAllowedTime } from "../src/routes/agents.js";
 import { similarity } from "../src/routes/voices.js";
@@ -51,19 +51,21 @@ test("compiled agent always discloses it is an AI", () => {
   assert.equal(compile(c, ctx).conversationConfig.agent!.firstMessage, c.welcomeMessage, "no duplicate disclosure");
 });
 
+const toolNames = (p: ReturnType<typeof compile>) => (p.conversationConfig.agent!.prompt!.tools as unknown as { name: string }[]).map((t) => t.name);
+
 test("multilingual agents get language detection and presets", () => {
   const p = compile(draftToConfig(draft, voice), ctx);
-  const tools = p.conversationConfig.agent!.prompt!.builtInTools!;
-  assert.ok(tools.languageDetection);
+  assert.ok(toolNames(p).includes("language_detection"));
+  assert.ok(toolNames(p).includes("end_call"));
   assert.equal(p.conversationConfig.languagePresets!.hi.overrides.agent!.firstMessage, "नमस्ते");
   assert.equal(p.conversationConfig.agent!.hinglishMode, true);
 });
 
 test("transfer tool needs a phone number", () => {
   const c = draftToConfig(draft, voice);
-  assert.equal(compile(c, ctx).conversationConfig.agent!.prompt!.builtInTools!.transferToNumber, undefined);
+  assert.ok(!toolNames(compile(c, ctx)).includes("transfer_to_number"));
   c.handOff.phone = "+919876543210";
-  assert.ok(compile(c, ctx).conversationConfig.agent!.prompt!.builtInTools!.transferToNumber);
+  assert.ok(toolNames(compile(c, ctx)).includes("transfer_to_number"));
 });
 
 test("webhook tools carry the shared secret and agent key", () => {
@@ -108,4 +110,19 @@ test("consent check matches the spoken sentence, not a different one", () => {
   const s = "I, Meera Rao, agree that my voice can be used to create an AI voice for this business. My code words are mango and river.";
   assert.ok(similarity(s, "I Meera Rao agree that my voice can be used to create an AI voice for this business my code words are mango and river") > 0.9);
   assert.ok(similarity(s, "Hello, this is a sample of my voice reading a story about the sea.") < 0.5);
+});
+
+test("payload has no null or undefined fields", () => {
+  const json = JSON.stringify(compile(draftToConfig(draft, voice), ctx), (_k, v) => (v === undefined ? "__UNDEF__" : v));
+  assert.ok(!json.includes("__UNDEF__") && !json.includes(":null"));
+});
+
+test("English-first agents get a model ElevenLabs accepts", () => {
+  const c = draftToConfig({ ...draft, expressive: false }, voice);
+  assert.equal(c.voice.model, "eleven_flash_v2_5");
+  assert.equal(ttsModel(c), "eleven_v4_turbo", "multilingual English-first agent");
+  c.languages = ["en"];
+  assert.equal(ttsModel(c), "eleven_flash_v2", "English-only agent");
+  c.languages = ["hi", "en"];
+  assert.equal(ttsModel(c), "eleven_flash_v2_5", "Hindi-first agent keeps Flash v2.5");
 });

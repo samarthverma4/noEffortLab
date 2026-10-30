@@ -1,11 +1,12 @@
 import { eleven, recommendVoice } from "./eleven.js";
 import { getSetting, setSetting } from "./store.js";
 import { BRIEF_MAX } from "./schema.js";
+import { prune } from "./compile.js";
 
 // The "Architect": an ElevenAgent that interviews the owner by voice (English, Hindi or
 // Hinglish) and hands the brief to the browser through the client tool `submit_brief`.
 
-const VERSION = "architect-v4";
+const VERSION = "architect-v5";
 
 const PROMPT = `# Personality
 You are Saathi, the friendly setup guide of noEffortLabs. You help shop owners, clinics, NGOs and small businesses in India create their own AI phone assistant just by talking. You are warm, patient and never technical.
@@ -58,11 +59,11 @@ export async function architectAgentId(): Promise<string> {
         ],
       },
     },
-    tts: voice ? { voiceId: voice.id, modelId: "eleven_flash_v2_5" as const } : undefined,
+    tts: voice ? { voiceId: voice.id, modelId: "eleven_v4_turbo" as const } : undefined,
     languagePresets: { hi: { overrides: { agent: { language: "hi" } } } },
   };
   // SDK types the create body with output models; the wire shape is identical.
-  const body = { name: "noEffortLabs Architect (Saathi)", tags: ["noeffortlabs", "architect"], conversationConfig } as unknown as Parameters<
+  const body = prune({ name: "noEffortLabs Architect (Saathi)", tags: ["noeffortlabs", "architect"], conversationConfig }) as unknown as Parameters<
     ReturnType<typeof eleven>["conversationalAi"]["agents"]["create"]
   >[0];
   let id = saved?.id;

@@ -156,27 +156,29 @@ function webhookTools(c: AgentConfig, ctx: CompileContext): ElevenLabs.PromptAge
   return out;
 }
 
+// ElevenLabs only accepts English-first agents on the English-only Flash/Turbo v2 models or
+// on v4. Single-language English agents keep the fastest model; multilingual ones use v4 Turbo.
+export function ttsModel(c: AgentConfig): string {
+  const m = c.voice.model;
+  if (c.languages[0] !== "en" || m.startsWith("eleven_v4")) return m;
+  return c.languages.length > 1 ? "eleven_v4_turbo" : "eleven_flash_v2";
+}
+
 export function compile(c: AgentConfig, ctx: CompileContext) {
   const pack = getPack(c.pack);
   const [primary, ...others] = c.languages;
-  const builtInTools: ElevenLabs.BuiltInToolsInput = {
-    endCall: { name: "end_call", params: { systemToolType: "end_call" } },
-  };
-  if (others.length) builtInTools.languageDetection = { name: "language_detection", params: { systemToolType: "language_detection" } };
-  if (c.callScreening) builtInTools.voicemailDetection = { name: "voicemail_detection", params: { systemToolType: "voicemail_detection" } };
+  // System tools go in the same `tools` list as webhook tools: when inline tools are sent,
+  // ElevenLabs replaces the whole tool set and clears `built_in_tools`.
+  const sys = (name: string, params: Record<string, unknown>) => ({ type: "system" as const, name, description: "", params: { systemToolType: name, ...params } });
+  const systemTools = [sys("end_call", {})];
+  if (others.length) systemTools.push(sys("language_detection", {}));
+  if (c.callScreening) systemTools.push(sys("voicemail_detection", {}));
   if (c.handOff.enabled && c.handOff.phone)
-    builtInTools.transferToNumber = {
-      name: "transfer_to_number",
-      params: {
-        systemToolType: "transfer_to_number",
-        transfers: [
-          {
-            transferDestination: { type: "phone", phoneNumber: c.handOff.phone },
-            condition: c.handOff.conditions.join("; ") || "The caller asks for a human",
-          },
-        ],
-      },
-    };
+    systemTools.push(
+      sys("transfer_to_number", {
+        transfers: [{ transferDestination: { type: "phone", phoneNumber: c.handOff.phone }, condition: c.handOff.conditions.join("; ") || "The caller asks for a human" }],
+      }),
+    );
 
   const languagePresets: Record<string, ElevenLabs.LanguagePresetInput> = {};
   for (const code of others)
@@ -212,8 +214,8 @@ export function compile(c: AgentConfig, ctx: CompileContext) {
         prompt: systemPrompt(c),
         llm: c.llm as ElevenLabs.Llm,
         temperature: 0.4,
-        builtInTools,
-        tools: webhookTools(c, ctx) as unknown as ElevenLabs.PromptAgentApiModelOutputToolsItem[], // SDK types the create body with output models; wire shape is identical
+        // SDK types the create body with output models; the wire shape is identical.
+        tools: [...webhookTools(c, ctx), ...systemTools] as unknown as ElevenLabs.PromptAgentApiModelOutputToolsItem[],
         knowledgeBase: c.knowledge.map((k) => ({ type: k.type, name: k.name, id: k.id, usageMode: "auto" })),
         rag: c.knowledge.length ? { enabled: true } : undefined,
         timezone: "Asia/Kolkata",
@@ -221,7 +223,7 @@ export function compile(c: AgentConfig, ctx: CompileContext) {
     },
     tts: {
       voiceId: c.voice.id,
-      modelId: c.voice.model,
+      modelId: ttsModel(c) as ElevenLabs.TtsConversationalModel,
       speed: c.voice.speed,
       expressiveMode: expressive || undefined,
       suggestedAudioTags: expressive ? pack.audioTags : undefined,
@@ -246,5 +248,17 @@ export function compile(c: AgentConfig, ctx: CompileContext) {
     },
   };
 
-  return { name: c.name, conversationConfig, platformSettings };
+  return prune({ name: c.name, conversationConfig, platformSettings });
+}
+
+// The API rejects null for optional objects and the SDK serialises undefined as null,
+// so drop unset fields before sending.
+export function prune<T>(v: T): T {
+  if (Array.isArray(v)) return v.map(prune) as T;
+  if (v && typeof v === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v)) if (x !== undefined && x !== null) out[k] = prune(x);
+    return out as T;
+  }
+  return v;
 }

@@ -1,4 +1,4 @@
-import { judge, makePersonas, simulateText, suggestFixes } from "./claude.js";
+import { judge, makePersonas, simulateText, suggestFixes } from "./builder.js";
 import { systemPrompt } from "./compile.js";
 import { eleven, errText, mapTranscript } from "./eleven.js";
 import type { AgentRecord, PersonaResult, StressReport } from "./store.js";

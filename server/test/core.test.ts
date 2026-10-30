@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { compile, systemPrompt } from "../src/lib/compile.js";
-import { draftToConfig, type LlmDraft } from "../src/lib/claude.js";
+import { draftToConfig, type LlmDraft } from "../src/lib/builder.js";
 import { nextAllowedTime } from "../src/routes/agents.js";
 import { similarity } from "../src/routes/voices.js";
 

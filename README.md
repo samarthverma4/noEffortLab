@@ -11,7 +11,7 @@ Meera runs a dental clinic. She types (or says, in Hindi) *"a friendly reception
 ElevenLabs already lets developers build agents. noEffortLabs is the layer a non-technical owner in India needs on top:
 
 1. **Speak your assistant into existence.** "Saathi", itself an ElevenLabs agent, interviews the owner in English, Hindi or Hinglish and hands the brief to the builder through a client tool.
-2. **Readiness test before real callers.** Claude writes Indian test personas; ElevenLabs' simulate-conversation API runs them against the live agent (tools mocked); Claude grades each call; failures become one-click plain-language fixes.
+2. **Readiness test before real callers.** the builder model writes Indian test personas; ElevenLabs' simulate-conversation API runs them against the live agent (tools mocked); the builder model grades each call; failures become one-click plain-language fixes.
 3. **Industry compliance packs.** Healthcare, finance/collections, real estate, restaurants, education, e-commerce, civic. Each adds rules to the prompt, post-call checks (ElevenLabs evaluation criteria), expressive tone tags, and calling-hour limits (TRAI, RBI fair practices) for campaigns.
 4. **India-ready deployment.** Web link, website widget, Twilio or **Exotel (+91)** numbers through ElevenLabs native telephony, and a simulated phone mode when no number is available.
 
@@ -48,7 +48,7 @@ React (Vite, Tailwind, React Flow, @elevenlabs/react)
    │  /api (cookie-scoped guest workspace)          ▲ live audio over WebSocket (signed URL)
    ▼                                                │
 Express (TypeScript) ── MongoDB (agents, calls, callers, bookings, campaigns, consents)
-   │  Claude Sonnet 5.5: brief → config, edits, personas, grading, fixes, call insights
+   │  Builder model (Azure OpenAI GPT-6 Sol, or Claude Sonnet 5.5): brief → config, edits, personas, grading, fixes, call insights
    │  ElevenLabs SDK: agents, voices, TTS, STT, KB, phone, batch, simulation
    ▲
 ElevenLabs → /api/webhooks/elevenlabs (post-call, HMAC verified)
@@ -60,7 +60,7 @@ One `AgentConfig` (zod) is the single source of truth. Chat edits, the flow canv
 
 ## Run it locally
 
-Requirements: Node 22+, an ElevenLabs API key, an Anthropic API key. MongoDB is optional locally (without `MONGODB_URI` data goes to `server/.data/*.json`).
+Requirements: Node 22+, an ElevenLabs API key, and a builder model: an Azure OpenAI deployment (we use GPT-6 Sol) or an Anthropic API key. MongoDB is optional locally (without `MONGODB_URI` data goes to `server/.data/*.json`).
 
 ```bash
 cp .env.example .env        # then fill in the keys
@@ -98,7 +98,7 @@ One service: `npm run build`, then `node server/dist/index.js` serves the API an
 This project was built during the hackathon with AI help, disclosed here as required:
 
 - **Claude Code (Claude Opus 5.5)** pair-programmed most of the code: the Express API, the ElevenAgents compiler, the React client, the tests, and this README, working from the team's spec (`docs/SPEC.md`) and decisions.
-- **Claude Sonnet 5.5 (Anthropic API)** runs inside the product as the builder: it turns briefs into agent designs, applies edits, writes test personas, grades simulated calls and summarises real calls.
+- **GPT-6 Sol (Azure OpenAI)** runs inside the product as the builder: it turns briefs into agent designs, applies edits, writes test personas, grades simulated calls and summarises real calls. Claude Sonnet 5.5 (Anthropic API) is supported as an alternative builder.
 - The live caller conversations run on ElevenLabs ElevenAgents with the LLM selected in each agent's config.
 
 ## Licences

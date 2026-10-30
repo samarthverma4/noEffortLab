@@ -2,7 +2,7 @@ import { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
 import { nanoid } from "nanoid";
-import { applyEdit, draftFromBrief, draftToConfig, hasClaude } from "../lib/claude.js";
+import { applyEdit, draftFromBrief, draftToConfig, hasBuilder } from "../lib/builder.js";
 import { eleven, listConversations, recommendVoice, signedUrl } from "../lib/eleven.js";
 import { ingestConversation } from "../lib/ingest.js";
 import { sessionVars } from "../lib/memory.js";
@@ -27,7 +27,7 @@ agents.get("/", h(async (_req, res) => {
 agents.post("/", h(async (req, res) => {
   const parsed = z.object({ brief: z.string().min(10).max(BRIEF_MAX) }).safeParse(req.body);
   if (!parsed.success) throw bad(`Describe your assistant in 10 to ${BRIEF_MAX} characters.`);
-  if (!hasClaude()) throw bad("ANTHROPIC_API_KEY is not set on the server.", 500);
+  if (!hasBuilder()) throw bad("No builder model is configured: set the Azure OpenAI or Anthropic variables in .env.", 500);
   if (!env.hasEleven) throw bad("ELEVENLABS_API_KEY is not set on the server.", 500);
   const draft = await draftFromBrief(parsed.data.brief);
   const voice = await recommendVoice(draft.voiceStyle, draft.languages[0] ?? "en");
@@ -125,7 +125,7 @@ const jobs = new Map<string, { done: number; total: number; error?: string; runn
 
 agents.post("/:id/stress", h(async (req, res) => {
   const rec = await loadAgent(res, req.params.id);
-  if (!hasClaude()) throw bad("ANTHROPIC_API_KEY is not set on the server.", 500);
+  if (!hasBuilder()) throw bad("No builder model is configured: set the Azure OpenAI or Anthropic variables in .env.", 500);
   if (jobs.get(rec.id)?.running) return res.json(jobs.get(rec.id));
   const job = { done: 0, total: Number(req.body?.count ?? 6), running: true } as { done: number; total: number; error?: string; running: boolean };
   jobs.set(rec.id, job);

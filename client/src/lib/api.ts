@@ -29,7 +29,7 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
   return data as T;
 }
 
-export type Status = { elevenlabs: boolean; claude: boolean; store: string; publicUrl: boolean; appUrl: string; calcom: boolean; slack: boolean };
+export type Status = { elevenlabs: boolean; claude: boolean; builder: { provider: string; model: string } | null; store: string; publicUrl: boolean; appUrl: string; calcom: boolean; slack: boolean };
 
 export type VoiceOption = {
   id: string;

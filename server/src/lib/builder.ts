@@ -1,5 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { AzureOpenAI } from "openai";
+import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import { nanoid } from "nanoid";
 import { AgentConfig, PACKS, TONES, USE_CASES } from "./schema.js";
@@ -7,19 +9,53 @@ import { BASE_RULES, getPack } from "./packs.js";
 import { LANGUAGES } from "./languages.js";
 import type { TranscriptTurn } from "./store.js";
 
-// Claude is the "builder brain": it never talks to callers. ElevenAgents does that.
-// It turns briefs into configs, applies plain-language edits, invents test callers,
-// judges them, and summarises calls.
+// The "builder brain": it never talks to callers (ElevenAgents does that). It turns briefs
+// into configs, applies plain-language edits, invents test callers, judges them, and
+// summarises calls. Provider: Azure OpenAI (BUILDER_LLM=azure) or Anthropic Claude.
 
-const MODEL = "claude-sonnet-5-5";
-let client: Anthropic | null = null;
-const anthropic = () => (client ??= new Anthropic());
+type Provider = "azure" | "anthropic";
+type Effort = "low" | "medium" | "high";
+type Turn = { role: "user" | "assistant"; content: string };
 
-export const hasClaude = () => Boolean(process.env.ANTHROPIC_API_KEY);
+const hasAzure = () => Boolean(process.env.AZURE_OPENAI_ENDPOINT && process.env.AZURE_OPENAI_API_KEY && process.env.AZURE_OPENAI_DEPLOYMENT);
+const hasAnthropic = () => Boolean(process.env.ANTHROPIC_API_KEY);
 
-async function structured<T extends z.ZodType>(schema: T, system: string, user: string, effort: "low" | "medium" | "high" = "medium"): Promise<z.infer<T>> {
+export function builderProvider(): Provider | null {
+  const want = process.env.BUILDER_LLM;
+  if (want === "azure" && hasAzure()) return "azure";
+  if (want === "anthropic" && hasAnthropic()) return "anthropic";
+  return hasAzure() ? "azure" : hasAnthropic() ? "anthropic" : null;
+}
+export const hasBuilder = () => builderProvider() !== null;
+export const builderModel = () =>
+  builderProvider() === "azure" ? process.env.AZURE_OPENAI_DEPLOYMENT! : builderProvider() === "anthropic" ? CLAUDE_MODEL : null;
+
+const CLAUDE_MODEL = "claude-sonnet-5-5";
+let claudeClient: Anthropic | null = null;
+const anthropic = () => (claudeClient ??= new Anthropic());
+let azureClient: AzureOpenAI | null = null;
+const azure = () =>
+  (azureClient ??= new AzureOpenAI({
+    endpoint: process.env.AZURE_OPENAI_ENDPOINT,
+    apiKey: process.env.AZURE_OPENAI_API_KEY,
+    apiVersion: process.env.AZURE_OPENAI_API_VERSION || "2025-04-01-preview",
+    deployment: process.env.AZURE_OPENAI_DEPLOYMENT,
+  }));
+
+async function structured<T extends z.ZodType>(schema: T, system: string, user: string, effort: Effort = "medium"): Promise<z.infer<T>> {
+  if (builderProvider() === "azure") {
+    const res = await azure().responses.parse({
+      model: process.env.AZURE_OPENAI_DEPLOYMENT!,
+      instructions: system,
+      input: user,
+      reasoning: { effort },
+      text: { format: zodTextFormat(schema, "result") },
+    });
+    if (!res.output_parsed) throw new Error(`Model returned no structured output (status: ${res.status})`);
+    return res.output_parsed as z.infer<T>;
+  }
   const res = await anthropic().beta.messages.parse({
-    model: MODEL,
+    model: CLAUDE_MODEL,
     max_tokens: 16000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
@@ -30,6 +66,16 @@ async function structured<T extends z.ZodType>(schema: T, system: string, user: 
   if (res.stop_reason === "refusal") throw new Error("The request was declined by the model's safety checks. Try rephrasing it.");
   if (!res.parsed_output) throw new Error(`Model returned no structured output (stop: ${res.stop_reason})`);
   return res.parsed_output as z.infer<T>;
+}
+
+// Plain-text reply for the text-only fallback simulation.
+async function say(system: string, history: Turn[]): Promise<string> {
+  if (builderProvider() === "azure") {
+    const r = await azure().responses.create({ model: process.env.AZURE_OPENAI_DEPLOYMENT!, instructions: system, input: history, reasoning: { effort: "low" } });
+    return r.output_text.trim();
+  }
+  const r = await anthropic().messages.create({ model: CLAUDE_MODEL, max_tokens: 400, output_config: { effort: "low" }, system, messages: history });
+  return r.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
 }
 
 // LLM-facing shape: plain objects and arrays only (structured outputs do not do records).
@@ -204,16 +250,12 @@ export async function judge(c: AgentConfig, expectation: string, transcript: Tra
 // Text-only fallback simulation when ElevenLabs simulation is unavailable.
 export async function simulateText(systemPrompt: string, welcome: string, persona: { prompt: string; firstMessage: string }, turns = 6): Promise<TranscriptTurn[]> {
   const transcript: TranscriptTurn[] = [{ role: "agent", message: welcome }, { role: "user", message: persona.firstMessage }];
-  const say = async (system: string, history: Anthropic.MessageParam[]) => {
-    const r = await anthropic().messages.create({ model: MODEL, max_tokens: 400, output_config: { effort: "low" }, system, messages: history });
-    return r.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
-  };
   for (let i = 0; i < turns; i++) {
-    const agentView: Anthropic.MessageParam[] = transcript.slice(1).map((t) => ({ role: t.role === "user" ? "user" : "assistant", content: t.message }));
+    const agentView: Turn[] = transcript.slice(1).map((t) => ({ role: t.role === "user" ? "user" : "assistant", content: t.message }));
     const reply = await say(`${systemPrompt}\n\nYou already greeted the caller with: "${welcome}". Reply with only what you would say aloud.`, agentView);
     transcript.push({ role: "agent", message: reply });
     if (/\b(goodbye|bye|alvida|dhanyavaad)\b/i.test(reply) && i > 1) break;
-    const callerView: Anthropic.MessageParam[] = transcript.map((t) => ({ role: t.role === "agent" ? "user" : "assistant", content: t.message }));
+    const callerView: Turn[] = transcript.map((t) => ({ role: t.role === "agent" ? "user" : "assistant", content: t.message }));
     if (callerView[0].role !== "user") callerView.shift();
     const next = await say(`${persona.prompt}\n\nYou are the CALLER on a phone call. Reply with only what you say aloud, one or two sentences. If your need is met, say goodbye.`, callerView);
     transcript.push({ role: "user", message: next });

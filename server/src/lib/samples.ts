@@ -1,6 +1,6 @@
 import type { AgentRecord, BookingRecord, CallRecord } from "./store.js";
 import { put } from "./store.js";
-import { draftToConfig } from "./claude.js";
+import { draftToConfig } from "./builder.js";
 import { newAgentRecord } from "./server.js";
 
 // "Try a sample": a ready-made clinic receptionist with a past readiness report and a few

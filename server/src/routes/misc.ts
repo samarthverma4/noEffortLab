@@ -2,7 +2,7 @@ import { Router } from "express";
 import multer from "multer";
 import { architectAgentId } from "../lib/architect.js";
 import { eleven, signedUrl, transcribe } from "../lib/eleven.js";
-import { hasClaude } from "../lib/claude.js";
+import { builderModel, builderProvider, hasBuilder } from "../lib/builder.js";
 import { env, isPublicUrl } from "../lib/env.js";
 import { sessionVars } from "../lib/memory.js";
 import { get, getSetting, storeBackend, type AgentRecord } from "../lib/store.js";
@@ -15,7 +15,8 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 
 misc.get("/status", (_req, res) => {
   res.json({
     elevenlabs: env.hasEleven,
-    claude: hasClaude(),
+    claude: hasBuilder(),
+    builder: builderProvider() ? { provider: builderProvider(), model: builderModel() } : null,
     store: storeBackend(),
     publicUrl: isPublicUrl(),
     appUrl: env.appUrl,

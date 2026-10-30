@@ -1,4 +1,4 @@
-import { analyseCall, hasClaude } from "./claude.js";
+import { analyseCall, hasBuilder } from "./builder.js";
 import { fetchConversation, toCallRecord } from "./eleven.js";
 import { env } from "./env.js";
 import { get, put, type AgentRecord, type CallRecord, type CallerRecord } from "./store.js";
@@ -21,7 +21,7 @@ export async function ingestConversation(conversationId: string, rec: AgentRecor
     attentionReason: base.evaluation.filter((e) => e.result === "failure").map((e) => `Failed check: ${e.name}`).join("; ") || undefined,
   };
   let memory = "";
-  if (hasClaude() && base.transcript.length > 1) {
+  if (hasBuilder() && base.transcript.length > 1) {
     try {
       const ai = await analyseCall(rec.config, base.transcript);
       memory = ai.memory;

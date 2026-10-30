@@ -31,7 +31,7 @@ export function Shell() {
     api<AgentRecord[]>("/agents").then(setAgents).catch(() => {});
   }, [loc.pathname]);
 
-  const missing = status && [!status.elevenlabs && "ElevenLabs", !status.claude && "Anthropic"].filter(Boolean);
+  const missing = status && [!status.elevenlabs && "ElevenLabs", !status.claude && "builder model (Azure OpenAI or Anthropic)"].filter(Boolean);
   const item = ({ isActive }: { isActive: boolean }) =>
     `flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[0.93rem] ${isActive ? "bg-white font-medium text-fg shadow-[0_0_0_1px_var(--color-line)]" : "text-fg-2 hover:bg-white/70"}`;
 

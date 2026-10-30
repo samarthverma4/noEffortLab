@@ -167,7 +167,7 @@ function Languages({ draft, set }: FormProps) {
               <button onClick={() => toggle(l.code)} aria-pressed={i >= 0} className={`rounded-full border px-3 py-1.5 ${i >= 0 ? "border-fg bg-fg text-white" : "border-line"}`}>
                 {l.native}
                 {l.native !== l.name && <span className="ml-1 opacity-70">{l.name}</span>}
-                {i === 0 && <span className="ml-1.5 rounded bg-accent px-1 text-xs text-fg">first</span>}
+                {i === 0 && <span className="ml-1.5 rounded bg-accent-soft px-1 text-xs text-fg">first</span>}
               </button>
             </li>
           );

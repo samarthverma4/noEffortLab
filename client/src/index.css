@@ -9,13 +9,15 @@
   --color-line: #e8e8ee;
   --color-subtle: #fafafc;
   --color-paper: #ffffff;
-  --color-side: #fafafc;
+  --color-side: #f9f9f9;
   --color-primary: #151517;
-  --color-lavender: #b9a5f5;
-  --color-powder: #94cef4;
-  --color-blush: #e5b6eb;
-  --color-accent: #7b6cf0;
-  --color-accent-soft: #f4f2ff;
+  /* the orb's palette: magenta, violet, red, orange (purple dusk into flame) */
+  --color-flame-1: #b455a8;
+  --color-flame-2: #6b4fa6;
+  --color-flame-3: #f2392e;
+  --color-flame-4: #ff8c1a;
+  --color-accent: #6b4fa6;
+  --color-accent-soft: #f5f0fa;
   --color-ok: #15803d;
   --color-ok-soft: #ecfdf3;
   --color-warn: #b45309;
@@ -37,20 +39,25 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-h1,
-h2,
-h3 {
-  font-weight: 600;
-  letter-spacing: -0.025em;
-}
-h1 {
-  letter-spacing: -0.035em;
+/* In the base layer so utilities like font-medium can override them. */
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-weight: 600;
+    letter-spacing: -0.025em;
+  }
+  h1 {
+    letter-spacing: -0.035em;
+  }
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-fg);
-  outline-offset: 2px;
-  border-radius: 8px;
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-fg);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
 }
 
 .card {
@@ -137,39 +144,39 @@ h1 {
   color: #fff;
 }
 
-/* ---- Voice orb: a soft pastel sphere (lavender, powder blue, blush, a hint of cyan) ----
-   idle: slow drift and breathing. listening: a little larger, follows the mic.
-   processing: quieter and concentrated. speaking: follows the agent's audio. */
+/* ---- Voice orb: purple dusk into flame, with film grain ----
+   idle: slow rising drift and breathing. listening: brighter, follows the mic.
+   processing: cooler and concentrated. speaking: warmer, follows the agent's audio. */
 .orb {
-  --o1: #b9a5f5;
-  --o2: #94cef4;
-  --o3: #e5b6eb;
-  --o4: #a8e3ef;
-  --spin: 18s;
+  --o1: #b455a8;
+  --o2: #6b4fa6;
+  --o3: #f2392e;
+  --o4: #ff8c1a;
+  --rise: 9s;
   position: relative;
   border-radius: 999px;
   transition: transform 0.18s ease-out;
 }
 .orb[data-mode="listening"] {
-  --o1: #94cef4;
-  --o2: #b9a5f5;
-  --o3: #a8e3ef;
-  --o4: #c9b8f7;
-  --spin: 9s;
+  --o1: #c062b0;
+  --o2: #7a58b8;
+  --o3: #f5503a;
+  --o4: #ff9a2a;
+  --rise: 5s;
 }
 .orb[data-mode="speaking"] {
-  --o1: #e5b6eb;
-  --o2: #b9a5f5;
-  --o3: #94cef4;
-  --o4: #f2c9ea;
-  --spin: 7s;
+  --o1: #b455a8;
+  --o2: #8a4fb0;
+  --o3: #ff4a2a;
+  --o4: #ffa31a;
+  --rise: 3.5s;
 }
 .orb[data-mode="processing"] {
-  --o1: #b9a5f5;
-  --o2: #9c8ce8;
-  --o3: #94cef4;
-  --o4: #b9a5f5;
-  --spin: 4s;
+  --o1: #9a4fa8;
+  --o2: #5e48a0;
+  --o3: #c2416a;
+  --o4: #e0662a;
+  --rise: 2.5s;
   animation: orb-focus 1.8s ease-in-out infinite;
 }
 .orb-glow,
@@ -177,51 +184,57 @@ h1 {
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  background: conic-gradient(from var(--orb-angle, 0deg), var(--o1), var(--o2), var(--o3), var(--o4), var(--o1));
-  animation: orb-spin var(--spin) linear infinite;
+  overflow: hidden;
+  /* taller than the sphere so the colour bands can rise through it like flame */
+  background: linear-gradient(180deg, var(--o1) 0%, var(--o2) 28%, var(--o1) 46%, var(--o3) 68%, var(--o4) 86%, var(--o2) 100%);
+  background-size: 100% 220%;
+  animation: orb-rise var(--rise) ease-in-out infinite alternate;
 }
 .orb-glow {
-  filter: blur(30px);
-  opacity: 0.5;
-  transform: scale(0.9);
-}
-.orb-body {
-  box-shadow: inset 0 -16px 32px rgba(17, 17, 20, 0.06);
+  filter: blur(32px);
+  opacity: 0.45;
+  transform: scale(0.92);
 }
 .orb-body::before {
-  /* soft inner drift so the colours mix organically instead of rotating rigidly */
+  /* soft tongues of colour so the bands mix organically */
   content: "";
   position: absolute;
-  inset: 8%;
-  border-radius: 999px;
-  background: radial-gradient(circle at 30% 70%, var(--o3), transparent 55%), radial-gradient(circle at 75% 30%, var(--o2), transparent 50%);
-  filter: blur(14px);
-  opacity: 0.7;
+  inset: -10%;
+  background: radial-gradient(40% 55% at 25% 75%, var(--o3), transparent 70%), radial-gradient(35% 50% at 75% 30%, var(--o2), transparent 70%),
+    radial-gradient(30% 45% at 60% 90%, var(--o4), transparent 70%);
+  filter: blur(16px);
+  opacity: 0.75;
   animation: orb-drift 11s ease-in-out infinite alternate;
 }
 .orb-body::after {
+  /* film grain plus a faint top highlight */
   content: "";
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0) 45%), radial-gradient(circle at 70% 82%, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 40%);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(circle at 34% 22%, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 45%);
+  mix-blend-mode: soft-light;
+  opacity: 0.9;
 }
-@property --orb-angle {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: false;
+.orb[data-mode="static"] .orb-body {
+  animation: none;
+  background-position: 0 40%;
 }
-@keyframes orb-spin {
+@keyframes orb-rise {
+  from {
+    background-position: 0 0%;
+  }
   to {
-    --orb-angle: 360deg;
+    background-position: 0 100%;
   }
 }
 @keyframes orb-drift {
   from {
-    transform: translate(-4%, 3%) scale(0.96);
+    transform: translate(-5%, 4%) scale(0.96);
   }
   to {
-    transform: translate(4%, -3%) scale(1.04);
+    transform: translate(5%, -4%) scale(1.05);
   }
 }
 @keyframes orb-breathe {
@@ -254,6 +267,92 @@ h1 {
   }
 }
 
+/* ---- Shell: sidebar items, icon buttons, phone drawer ----
+   In the components layer so utilities (lg:hidden, !size-10) can override them. */
+@layer components {
+  .side-item {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    height: 2.25rem;
+    border-radius: 10px;
+    padding: 0 0.65rem;
+    font-size: 0.94rem;
+    color: var(--color-fg);
+    transition: background 0.12s;
+  }
+  .side-item:hover:not(:disabled) {
+    background: rgba(0, 0, 0, 0.05);
+  }
+  .icon-btn {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 10px;
+    color: var(--color-fg-2);
+    transition: background 0.12s;
+  }
+  .icon-btn:hover:not(:disabled) {
+    background: rgba(0, 0, 0, 0.05);
+  }
+  .icon-btn:disabled {
+    opacity: 0.4;
+  }
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+.drawer-in {
+  animation: drawer-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---- Describe: Type/Talk switch, prompt pill, talk button ---- */
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  border-radius: 999px;
+  background: #f1f1f3;
+  padding: 3px;
+}
+.segmented button {
+  height: 2.1rem;
+  border-radius: 999px;
+  padding: 0 1.4rem;
+  font-size: 0.94rem;
+  color: var(--color-muted);
+  transition: background 0.15s, color 0.15s;
+}
+.segmented button[aria-pressed="true"] {
+  background: #fff;
+  color: var(--color-fg);
+  font-weight: 500;
+  box-shadow: 0 1px 3px rgba(17, 17, 20, 0.1);
+}
+.prompt-pill {
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(17, 17, 20, 0.07), 0 6px 22px -6px rgba(17, 17, 20, 0.1);
+  transition: box-shadow 0.15s;
+}
+.prompt-pill:focus-within {
+  box-shadow: 0 0 0 1px rgba(17, 17, 20, 0.14), 0 6px 22px -6px rgba(17, 17, 20, 0.14);
+}
+.talk-btn {
+  background: linear-gradient(160deg, var(--color-flame-1), var(--color-flame-2) 45%, var(--color-flame-3) 80%, var(--color-flame-4));
+  color: #fff;
+}
+.talk-btn:hover {
+  filter: brightness(1.08);
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawer-in {
+    animation: none;
+  }
+}
+
 /* ---- Agent builder: field fill + ghost cursor ---- */
 .cfg-field {
   transition: border-color 0.2s, box-shadow 0.2s, background 0.3s, opacity 0.35s, transform 0.35s;
@@ -262,8 +361,8 @@ h1 {
   opacity: 0.55;
 }
 .cfg-field[data-state="active"] {
-  border-color: var(--color-lavender);
-  box-shadow: 0 0 0 4px rgba(185, 165, 245, 0.22);
+  border-color: var(--color-flame-1);
+  box-shadow: 0 0 0 4px rgba(180, 85, 168, 0.16);
 }
 .cfg-field[data-state="done"] {
   border-color: var(--color-line);
@@ -283,7 +382,7 @@ h1 {
   width: 22px;
   height: 22px;
   border-radius: 999px;
-  background: rgba(185, 165, 245, 0.35);
+  background: rgba(180, 85, 168, 0.3);
   transform: scale(0);
   transition: transform 0.25s ease-out, opacity 0.35s;
 }

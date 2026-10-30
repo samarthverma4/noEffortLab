@@ -114,9 +114,12 @@ criteria, expressive audio tags, and `outboundHours` (TRAI/RBI windows enforced 
   (`bad("Enter the number with country code, e.g. +919876543210")`).
 - Builder UI strings live in `client/src/lib/i18n.tsx` (`en` and `hi` keys in lockstep). Agent
   languages are a separate concept (`lib/languages.ts`).
-- Visual language: monochrome, hairline borders, black pill buttons; colour only in the voice orb.
-  Design tokens and the `.card`/`.btn` classes are in `client/src/index.css` — use them rather than
-  ad-hoc Tailwind colours.
+- Visual language: monochrome, hairline borders, black pill buttons; colour only in the voice orb
+  and the Talk button (the `--color-flame-*` purple-to-orange gradient). Layout is a left sidebar
+  (rail when collapsed, drawer on phones) with a slim top bar; pages put a control in its centre via
+  `<TopCenter>`. Design tokens and the `.card`/`.btn`/`.icon-btn` classes are in
+  `client/src/index.css` — use them rather than ad-hoc Tailwind colours. New component classes go in
+  `@layer components` (and element defaults in `@layer base`) so Tailwind utilities can override them.
 - API keys never reach the browser: the client only ever receives short-lived signed URLs
   (`/agents/:id/session`, `/public/:slug?session=1`).
 - Comments explain *why* (an API quirk, a safety rule), not *what*. Match that.

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Mic, Square, ArrowUp, Loader2, Home, CalendarDays, Headphones, Handshake, Wallet, type LucideIcon } from "lucide-react";
+import { Mic, Square, ArrowUp, Loader2, Home, CalendarDays, Headphones, Handshake, Wallet, Plus, AudioLines, ChevronDown, Sparkles, type LucideIcon } from "lucide-react";
 import { api, type AgentRecord } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import type { Turn } from "../lib/useVoiceSession";
-import { SampleButton } from "./Agents";
+import { TopCenter } from "../components/Shell";
 import { ConversationStage } from "../components/builder/ConversationStage";
 import { ConfigWorkspace } from "../components/builder/ConfigWorkspace";
 import { applyChip, EMPTY_FORM, formToDraft, unspecifiedDefaults, type Draft, type Form } from "../components/builder/draftForm";
@@ -69,17 +69,27 @@ export function Create() {
     setStage("describe");
   };
 
+  // The top-bar switch only makes sense before the brief is handed over.
+  const modeSwitch = (stage === "describe" || stage === "conversation") && (
+    <TopCenter>
+      <ModeSwitch talk={stage === "conversation"} onChange={(talk) => setStage(talk ? "conversation" : "describe")} />
+    </TopCenter>
+  );
+
   if (stage === "conversation")
     return (
-      <ConversationStage
-        onBrief={(b) => extract(b.slice(0, BRIEF_MAX))}
-        onTypeInstead={(turns) => {
-          // Keep what the owner already said, so typing continues the conversation.
-          const said = turns.filter((x: Turn) => x.role === "user").map((x) => x.text).join(" ");
-          if (said && !brief.trim()) setBrief(said.slice(0, BRIEF_MAX));
-          setStage("describe");
-        }}
-      />
+      <>
+        {modeSwitch}
+        <ConversationStage
+          onBrief={(b) => extract(b.slice(0, BRIEF_MAX))}
+          onTypeInstead={(turns) => {
+            // Keep what the owner already said, so typing continues the conversation.
+            const said = turns.filter((x: Turn) => x.role === "user").map((x) => x.text).join(" ");
+            if (said && !brief.trim()) setBrief(said.slice(0, BRIEF_MAX));
+            setStage("describe");
+          }}
+        />
+      </>
     );
 
   if (stage !== "describe")
@@ -99,87 +109,178 @@ export function Create() {
       />
     );
 
-  return <Describe brief={brief} setBrief={setBrief} onCreate={() => extract(brief.trim())} onTalk={() => setStage("conversation")} />;
+  return (
+    <>
+      {modeSwitch}
+      <Describe brief={brief} setBrief={setBrief} onCreate={() => extract(brief.trim())} onTalk={() => setStage("conversation")} />
+    </>
+  );
+}
+
+function ModeSwitch({ talk, onChange }: { talk: boolean; onChange: (talk: boolean) => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="segmented" role="group" aria-label={t.heroTitle}>
+      <button type="button" aria-pressed={!talk} onClick={() => onChange(false)}>
+        {t.modeType}
+      </button>
+      <button type="button" aria-pressed={talk} onClick={() => onChange(true)}>
+        {t.modeTalk}
+      </button>
+    </div>
+  );
 }
 
 function Describe({ brief, setBrief, onCreate, onTalk }: { brief: string; setBrief: (s: string) => void; onCreate: () => void; onTalk: () => void }) {
-  const { t, lang } = useI18n();
+  const { t, lang, setLang } = useI18n();
+  const box = useRef<HTMLTextAreaElement | null>(null);
+  const [dictateErr, setDictateErr] = useState<string | null>(null);
   const ready = brief.trim().length >= MIN_BRIEF;
+  const empty = brief.trim().length === 0;
 
   return (
-    <div className="stage-in mx-auto max-w-[820px] pt-6 sm:pt-16">
-      <section className="text-center">
-        <h1 className="text-balance text-[2rem] leading-tight sm:text-[2.9rem] sm:leading-[1.08]">{t.heroTitle}</h1>
-        <p className="mx-auto mt-4 max-w-xl text-balance text-[1rem] text-muted">{t.describeSub}</p>
-      </section>
+    <div className="stage-in mx-auto flex min-h-[calc(100dvh-7.5rem)] max-w-[768px] flex-col justify-center pb-[10vh]">
+      <h1 className="text-balance text-center text-[1.6rem] font-medium leading-tight tracking-[-0.02em] sm:text-[1.95rem]">{t.heroTitle}</h1>
 
       <form
-        className="mt-8 rounded-2xl border border-line bg-subtle p-3 transition focus-within:border-fg/25 focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(17,17,20,0.04)]"
+        className="prompt-pill mt-7 flex items-end gap-1 p-2"
         onSubmit={(e) => {
           e.preventDefault();
           if (ready) onCreate();
         }}
       >
+        <PlusMenu onTalk={onTalk} />
         <label htmlFor="brief" className="sr-only">
           {t.heroTitle}
         </label>
         <textarea
           id="brief"
+          ref={box}
           value={brief}
           onChange={(e) => setBrief(e.target.value.slice(0, BRIEF_MAX))}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && ready) onCreate();
+            // Enter creates, Shift+Enter is a new line; never submit mid-IME composition (Hindi input).
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              if (ready) onCreate();
+            }
           }}
-          placeholder={t.briefPlaceholder}
-          rows={3}
-          className="block max-h-80 min-h-24 w-full resize-none bg-transparent px-3 py-2 text-[1rem] leading-relaxed outline-none [field-sizing:content] placeholder:text-muted/75"
+          placeholder={t.pillPlaceholder}
+          rows={1}
+          className="block max-h-60 min-h-10 flex-1 resize-none self-center bg-transparent px-1.5 py-2 text-[1rem] leading-6 outline-none [field-sizing:content] placeholder:text-muted/80"
         />
-        <div className="mt-1 flex flex-wrap items-center gap-2 px-1">
-          <button type="button" className="btn btn-primary !h-9 !px-3.5 text-sm" onClick={onTalk}>
-            <Mic className="size-4" /> {t.talkToAgent}
-          </button>
-          <Dictate lang={lang} onText={(txt) => setBrief((brief ? `${brief} ${txt}` : txt).slice(0, BRIEF_MAX))} />
-          <span className={`mono ml-auto ${brief.length > BRIEF_MAX - 50 ? "text-bad" : "text-muted"}`} aria-live="polite">
-            {brief.length}/{BRIEF_MAX}
-          </span>
-          <button className="btn btn-primary !h-9 !pr-2 text-sm" disabled={!ready} title={ready ? undefined : t.needMore}>
-            {t.build}
-            <span className="grid size-6 place-items-center rounded-full bg-white/15">
-              <ArrowUp className="size-3.5" />
-            </span>
-          </button>
-        </div>
+        <span className="flex shrink-0 items-center gap-0.5">
+          <label className="relative hidden items-center sm:flex">
+            <span className="sr-only">{t.uiLanguage}</span>
+            <select value={lang} onChange={(e) => setLang(e.target.value as typeof lang)} className="h-10 cursor-pointer appearance-none rounded-full bg-transparent pl-3 pr-7 text-[0.94rem] text-muted outline-none hover:bg-subtle">
+              <option value="en">English</option>
+              <option value="hi">हिन्दी</option>
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-2 size-4 text-muted" />
+          </label>
+          <Dictate lang={lang} onError={setDictateErr} onText={(txt) => setBrief((brief ? `${brief} ${txt}` : txt).slice(0, BRIEF_MAX))} />
+          {empty ? (
+            <button type="button" className="talk-btn grid size-10 place-items-center rounded-full" onClick={onTalk} aria-label={t.talkToAgent} title={t.talkToAgent}>
+              <AudioLines className="size-5" />
+            </button>
+          ) : (
+            <button className="grid size-10 place-items-center rounded-full bg-primary text-white transition disabled:opacity-30" disabled={!ready} aria-label={t.sendCreate} title={ready ? t.sendCreate : t.needMore}>
+              <ArrowUp className="size-5" />
+            </button>
+          )}
+        </span>
       </form>
+      <div className="mt-1.5 flex min-h-5 justify-between px-5 text-xs" aria-live="polite">
+        <span className="text-bad">{dictateErr}</span>
+        {brief.length > BRIEF_MAX - 150 && <span className={`mono ${brief.length >= BRIEF_MAX ? "text-bad" : "text-muted"}`}>{brief.length}/{BRIEF_MAX}</span>}
+      </div>
 
-      <div className="mt-4 flex flex-wrap justify-center gap-2" role="group" aria-label={t.startWith}>
+      <ul className="mt-4 space-y-0.5 px-2" aria-label={t.startWith}>
         {STARTERS.map((s) => {
           const Icon = STARTER_ICONS[s.id] ?? Home;
           return (
-            <button key={s.id} type="button" className="chip !text-[0.85rem]" aria-pressed={brief.trim() === s.prompt} onClick={() => setBrief(applyChip(brief, s.id))}>
-              <Icon className="size-3.5" /> {lang === "hi" ? s.labelHi : s.label}
-            </button>
+            <li key={s.id}>
+              <button
+                type="button"
+                className="flex h-11 w-full items-center gap-3.5 rounded-xl px-3 text-left text-[1rem] text-muted transition hover:bg-subtle hover:text-fg aria-pressed:text-fg"
+                aria-pressed={brief.trim() === s.prompt}
+                onClick={() => {
+                  setBrief(applyChip(brief, s.id));
+                  box.current?.focus();
+                }}
+              >
+                <Icon className="size-[18px] shrink-0" /> {lang === "hi" ? s.labelHi : s.label}
+              </button>
+            </li>
           );
         })}
-      </div>
+      </ul>
+    </div>
+  );
+}
 
-      <p className="mt-10 text-center text-sm text-muted">{t.describeVoiceHint}</p>
-      <div className="mt-2 flex justify-center text-sm">
-        <SampleButton />
-      </div>
+// "+" in the pill: the less common ways to start.
+function PlusMenu({ onTalk }: { onTalk: () => void }) {
+  const { t } = useI18n();
+  const nav = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+
+  const sample = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const rec = await api<AgentRecord>("/agents/sample", { method: "POST" });
+      nav(`/agents/${rec.id}`);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div ref={root} className="relative shrink-0">
+      <button type="button" className="icon-btn !size-10 !rounded-full" onClick={() => setOpen((o) => !o)} aria-label={t.plusMenu} aria-expanded={open} aria-haspopup="menu">
+        <Plus className="size-5" />
+      </button>
+      {open && (
+        <div role="menu" className="absolute bottom-12 left-0 z-20 w-64 rounded-2xl border border-line bg-white p-1.5 shadow-lg">
+          <button role="menuitem" type="button" className="side-item w-full" onClick={() => (setOpen(false), onTalk())}>
+            <AudioLines className="size-[18px]" /> {t.talkToAgent}
+          </button>
+          <button role="menuitem" type="button" className="side-item w-full" onClick={sample} disabled={busy}>
+            {busy ? <Loader2 className="size-[18px] animate-spin" /> : <Sparkles className="size-[18px]" />} {busy ? t.sideSampleBusy : t.sideSample}
+          </button>
+          {err && <p className="px-2.5 pb-1 text-xs text-bad">{err}</p>}
+        </div>
+      )}
     </div>
   );
 }
 
 // Scribe dictation: speech straight into the description box (no conversation).
-function Dictate({ onText, lang }: { onText: (t: string) => void; lang: string }) {
+function Dictate({ onText, onError, lang }: { onText: (t: string) => void; onError: (e: string | null) => void; lang: string }) {
   const { t } = useI18n();
   const [rec, setRec] = useState<MediaRecorder | null>(null);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
   useEffect(() => () => rec?.stream.getTracks().forEach((x) => x.stop()), [rec]);
 
   const start = async () => {
-    setErr(null);
+    onError(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mr = new MediaRecorder(stream);
@@ -195,7 +296,7 @@ function Dictate({ onText, lang }: { onText: (t: string) => void; lang: string }
           const r = await api<{ text: string }>("/stt", { method: "POST", body: fd });
           if (r.text) onText(r.text);
         } catch (e) {
-          setErr(e instanceof Error ? e.message : String(e));
+          onError(e instanceof Error ? e.message : String(e));
         } finally {
           setBusy(false);
         }
@@ -203,22 +304,19 @@ function Dictate({ onText, lang }: { onText: (t: string) => void; lang: string }
       mr.start();
       setRec(mr);
     } catch {
-      setErr(t.micBlocked);
+      onError(t.micBlocked);
     }
   };
 
+  if (rec)
+    return (
+      <button type="button" className="icon-btn !size-10 !rounded-full" onClick={() => (rec.stop(), setRec(null))} aria-label={t.stopDictation} title={t.stopDictation}>
+        <Square className="size-4 fill-bad text-bad" />
+      </button>
+    );
   return (
-    <span className="flex items-center gap-2">
-      {rec ? (
-        <button type="button" className="btn btn-ghost !h-9 !px-3 text-sm" onClick={() => (rec.stop(), setRec(null))}>
-          <Square className="size-3.5 text-bad" /> {t.stopDictation}
-        </button>
-      ) : (
-        <button type="button" className="btn btn-ghost !h-9 !px-3 text-sm" onClick={start} disabled={busy} aria-label={t.dictate}>
-          {busy ? <Loader2 className="size-4 animate-spin" /> : null} {busy ? t.transcribing : t.dictate}
-        </button>
-      )}
-      {err && <span className="text-sm text-bad">{err}</span>}
-    </span>
+    <button type="button" className="icon-btn !size-10 !rounded-full" onClick={start} disabled={busy} aria-label={busy ? t.transcribing : t.dictate} title={busy ? t.transcribing : t.dictate}>
+      {busy ? <Loader2 className="size-5 animate-spin" /> : <Mic className="size-5" />}
+    </button>
   );
 }

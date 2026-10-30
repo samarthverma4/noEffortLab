@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Mic, Square, ArrowUp, Loader2, Home, CalendarDays, Headphones, Handshake, Wallet, Plus, AudioLines, ChevronDown, Sparkles, type LucideIcon } from "lucide-react";
+import { Mic, Square, ArrowUp, Loader2, Home, CalendarDays, Headphones, Handshake, Wallet, Plus, AudioLines, ChevronDown, Sparkles, Keyboard, type LucideIcon } from "lucide-react";
 import { api, type AgentRecord } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import type { Turn } from "../lib/useVoiceSession";
@@ -26,6 +26,7 @@ export function Create() {
   const [form, setForm] = useState<Form>(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
   const [creatingStep, setCreatingStep] = useState(0);
+  const [autoTalk, setAutoTalk] = useState(false);
   const extractId = useRef(0);
 
   const extract = async (text: string) => {
@@ -72,7 +73,13 @@ export function Create() {
   // The top-bar switch only makes sense before the brief is handed over.
   const modeSwitch = (stage === "describe" || stage === "conversation") && (
     <TopCenter>
-      <ModeSwitch talk={stage === "conversation"} onChange={(talk) => setStage(talk ? "conversation" : "describe")} />
+      <ModeSwitch
+        talk={stage === "conversation"}
+        onChange={(talk) => {
+          setAutoTalk(false);
+          setStage(talk ? "conversation" : "describe");
+        }}
+      />
     </TopCenter>
   );
 
@@ -81,6 +88,7 @@ export function Create() {
       <>
         {modeSwitch}
         <ConversationStage
+          autoStart={autoTalk}
           onBrief={(b) => extract(b.slice(0, BRIEF_MAX))}
           onTypeInstead={(turns) => {
             // Keep what the owner already said, so typing continues the conversation.
@@ -112,7 +120,11 @@ export function Create() {
   return (
     <>
       {modeSwitch}
-      <Describe brief={brief} setBrief={setBrief} onCreate={() => extract(brief.trim())} onTalk={() => setStage("conversation")} />
+      <Describe brief={brief} setBrief={setBrief} onCreate={() => extract(brief.trim())} onTalk={() => {
+          setAutoTalk(true);
+          setStage("conversation");
+        }}
+      />
     </>
   );
 }
@@ -120,11 +132,18 @@ export function Create() {
 function ModeSwitch({ talk, onChange }: { talk: boolean; onChange: (talk: boolean) => void }) {
   const { t } = useI18n();
   return (
-    <div className="segmented" role="group" aria-label={t.heroTitle}>
+    <div className="segmented" data-talk={talk} role="group" aria-label={t.heroTitle}>
+      <span className="thumb" aria-hidden="true" />
       <button type="button" aria-pressed={!talk} onClick={() => onChange(false)}>
+        <span className="seg-icon" aria-hidden="true">
+          <Keyboard className="size-4" />
+        </span>
         {t.modeType}
       </button>
       <button type="button" aria-pressed={talk} onClick={() => onChange(true)}>
+        <span className="seg-icon" aria-hidden="true">
+          <Mic className="size-4" />
+        </span>
         {t.modeTalk}
       </button>
     </div>

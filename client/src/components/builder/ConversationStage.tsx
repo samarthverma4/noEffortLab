@@ -6,7 +6,8 @@ import { useI18n } from "../../lib/i18n";
 import { useVoiceSession, type Turn } from "../../lib/useVoiceSession";
 import { Orb } from "../Orb";
 
-type Props = { onBrief: (brief: string, transcript: Turn[]) => void; onTypeInstead: (transcript: Turn[]) => void };
+// autoStart: only when the owner pressed "Talk to Agent"; switching to the Talk tab just shows the stage.
+type Props = { autoStart?: boolean; onBrief: (brief: string, transcript: Turn[]) => void; onTypeInstead: (transcript: Turn[]) => void };
 
 export function ConversationStage(props: Props) {
   return (
@@ -18,11 +19,12 @@ export function ConversationStage(props: Props) {
 
 // Saathi (an ElevenLabs agent) interviews the owner and hands the brief back through the
 // submit_brief client tool. Nothing here is scripted: every line comes from the live session.
-function Conversation({ onBrief, onTypeInstead }: Props) {
+function Conversation({ autoStart = false, onBrief, onTypeInstead }: Props) {
   const { t } = useI18n();
   const handedOff = useRef(false);
   const [finishing, setFinishing] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [started, setStarted] = useState(false);
   const [orbSize] = useState(() => (window.innerWidth < 640 ? 170 : 220));
   const v = useVoiceSession({
     clientTools: {
@@ -44,11 +46,12 @@ function Conversation({ onBrief, onTypeInstead }: Props) {
   const start = () => {
     handedOff.current = false;
     setFinishing(false);
+    setStarted(true);
     v.start(() => api("/architect/session"));
   };
-  // Started from the "Talk to Agent" click, so the browser treats the mic request as user-initiated.
+  // Only auto-start straight after a "Talk to Agent" click, so the mic request is user-initiated.
   useEffect(() => {
-    start();
+    if (autoStart) start();
     return () => v.stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -63,7 +66,9 @@ function Conversation({ onBrief, onTypeInstead }: Props) {
       : v.status === "connecting"
         ? t.stConnecting
         : !connected
-          ? t.stEnded
+          ? started
+            ? t.stEnded
+            : t.stReady
           : v.isSpeaking
             ? t.stSpeaking
             : processing

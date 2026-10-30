@@ -21,7 +21,7 @@ export async function createSample(ws: string, voice: { id: string; name: string
     guardrails: ["Never promise a specific dentist unless the calendar shows it"], handOffConditions: ["The patient mentions pain or swelling", "The caller asks for Dr. Meera"],
     languages: ["en", "hi"], hinglish: true, voiceStyle: { gender: "female", age: "young", accent: "indian", description: "warm" }, expressive: true,
     tools: ["calcom_booking", "transfer_to_human"], successCriteria: [{ id: "booked_or_answered", name: "Booked or answered", goal: "The caller got an appointment or their question answered." }],
-    dataFields: [{ id: "preferred_date", description: "Date the caller wanted", type: "string" }],
+    dataFields: [{ id: "preferred_date", description: "Date the caller wanted", type: "string" }], unspecified: [],
   }, voice);
   const now = new Date().toISOString();
   const rec: AgentRecord = { ...newAgentRecord(ws, "Sample: Meera Dental Clinic receptionist", cfg),

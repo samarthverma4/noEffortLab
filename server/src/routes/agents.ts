@@ -2,7 +2,7 @@ import { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
 import { nanoid } from "nanoid";
-import { applyEdit, draftFromBrief, draftToConfig, hasBuilder } from "../lib/builder.js";
+import { applyEdit, draftFromBrief, draftToConfig, hasBuilder, LlmDraftSchema } from "../lib/builder.js";
 import { eleven, listConversations, recommendVoice, sessionCredentials } from "../lib/eleven.js";
 import { ingestConversation } from "../lib/ingest.js";
 import { sessionVars } from "../lib/memory.js";
@@ -24,12 +24,24 @@ agents.get("/", h(async (_req, res) => {
   res.json(all.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
 }));
 
-agents.post("/", h(async (req, res) => {
+// Step 1 of creation: brief -> structured design, nothing created yet. The client shows it in
+// the configuration workspace for the owner to review and edit.
+agents.post("/draft", h(async (req, res) => {
   const parsed = z.object({ brief: z.string().min(10).max(BRIEF_MAX) }).safeParse(req.body);
-  if (!parsed.success) throw bad(`Describe your assistant in 10 to ${BRIEF_MAX} characters.`);
+  if (!parsed.success) throw bad(`Describe your agent in 10 to ${BRIEF_MAX} characters.`);
   if (!hasBuilder()) throw bad("No builder model is configured: set the Azure OpenAI or Anthropic variables in .env.", 500);
+  res.json(await draftFromBrief(parsed.data.brief));
+}));
+
+// Step 2: create the agent from the reviewed draft (or, for API callers, straight from a brief).
+agents.post("/", h(async (req, res) => {
+  const parsed = z.object({ brief: z.string().min(10).max(BRIEF_MAX), draft: LlmDraftSchema.optional() }).safeParse(req.body);
+  if (!parsed.success) throw bad(`Describe your agent in 10 to ${BRIEF_MAX} characters.`);
   if (!env.hasEleven) throw bad("ELEVENLABS_API_KEY is not set on the server.", 500);
-  const draft = await draftFromBrief(parsed.data.brief);
+  if (!parsed.data.draft && !hasBuilder()) throw bad("No builder model is configured: set the Azure OpenAI or Anthropic variables in .env.", 500);
+  const draft = parsed.data.draft ?? (await draftFromBrief(parsed.data.brief));
+  if (!draft.languages.length) draft.languages = ["en"];
+  if (!draft.goals.filter(Boolean).length) throw bad("Add at least one thing the agent should do.");
   const voice = await recommendVoice(draft.voiceStyle, draft.languages[0] ?? "en");
   const rec = newAgentRecord(workspace(res), parsed.data.brief, draftToConfig(draft, voice));
   await pushToEleven(rec);

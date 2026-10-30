@@ -1,214 +1,182 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ConversationProvider } from "@elevenlabs/react";
-import { Mic, Square, ArrowUp, Check, Loader2, Home, CalendarDays, Headphones, Handshake, Wallet, type LucideIcon } from "lucide-react";
+import { Mic, Square, ArrowUp, Loader2, Home, CalendarDays, Headphones, Handshake, Wallet, type LucideIcon } from "lucide-react";
 import { api, type AgentRecord } from "../lib/api";
 import { useI18n } from "../lib/i18n";
-import { useVoiceSession } from "../lib/useVoiceSession";
-import { Orb } from "../components/Orb";
+import type { Turn } from "../lib/useVoiceSession";
 import { SampleButton } from "./Agents";
-import { STARTERS, EXAMPLE_PROMPTS } from "../../../server/src/lib/packs";
+import { ConversationStage } from "../components/builder/ConversationStage";
+import { ConfigWorkspace } from "../components/builder/ConfigWorkspace";
+import { applyChip, EMPTY_FORM, formToDraft, unspecifiedDefaults, type Draft, type Form } from "../components/builder/draftForm";
+import { STARTERS } from "../../../server/src/lib/packs";
 import { BRIEF_MAX } from "../../../server/src/lib/schema";
 
 const STARTER_ICONS: Record<string, LucideIcon> = { lead_generation: Home, appointments: CalendarDays, support: Headphones, negotiation: Handshake, collections: Wallet };
+const MIN_BRIEF = 10;
+
+// IDLE/DESCRIBING -> LISTENING (optional) -> EXTRACTING -> AUTO_FILLING -> REVIEW -> CREATING -> studio.
+// Errors keep the stage and everything entered, with a retry.
+type Stage = "describe" | "conversation" | "extracting" | "filling" | "review" | "creating";
 
 export function Create() {
-  const { t, lang } = useI18n();
   const nav = useNavigate();
+  const [stage, setStage] = useState<Stage>("describe");
   const [brief, setBrief] = useState("");
-  const [building, setBuilding] = useState(false);
-  const [step, setStep] = useState(0);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [form, setForm] = useState<Form>(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
+  const [creatingStep, setCreatingStep] = useState(0);
+  const extractId = useRef(0);
 
-  const build = async (text = brief) => {
-    if (text.trim().length < 10) return setError("Add a little more detail: what the agent should do, and for which business.");
+  const extract = async (text: string) => {
+    const id = ++extractId.current;
+    setBrief(text);
     setError(null);
-    setBuilding(true);
-    setStep(0);
-    const timer = setInterval(() => setStep((s) => Math.min(s + 1, 3)), 3500);
+    setDraft(null);
+    setForm(EMPTY_FORM);
+    setStage("extracting");
     try {
-      const rec = await api<AgentRecord>("/agents", { method: "POST", json: { brief: text.trim() } });
+      const d = await api<Draft>("/agents/draft", { method: "POST", json: { brief: text } });
+      if (id !== extractId.current) return; // a newer request or the owner went back
+      setForm({ ...EMPTY_FORM, ...unspecifiedDefaults(d) });
+      setDraft(d);
+      setStage("filling");
+    } catch (e) {
+      if (id === extractId.current) setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const create = async () => {
+    if (!draft) return;
+    setStage("creating");
+    setError(null);
+    setCreatingStep(0);
+    const timer = setInterval(() => setCreatingStep((s) => Math.min(s + 1, 2)), 4000);
+    try {
+      const rec = await api<AgentRecord>("/agents", { method: "POST", json: { brief, draft: formToDraft(form, draft) } });
       nav(`/agents/${rec.id}?new=1`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-      setBuilding(false);
+      setStage("review");
     } finally {
       clearInterval(timer);
     }
   };
 
-  if (building)
+  const back = () => {
+    extractId.current++;
+    setError(null);
+    setStage("describe");
+  };
+
+  if (stage === "conversation")
     return (
-      <section className="mx-auto flex max-w-md flex-col items-center py-16 text-center">
-        <Orb size={160} active={false} speaking={false} />
-        <p className="mt-8 line-clamp-2 text-fg-2">{brief}</p>
-        <ol className="mt-6 w-full space-y-1 text-left" aria-live="polite">
-          {t.building.map((label, i) => (
-            <li key={label} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 ${i <= step ? "" : "opacity-40"}`}>
-              {i < step ? <Check className="size-4 text-ok" /> : i === step ? <Loader2 className="size-4 animate-spin" /> : <span className="size-4" />}
-              <span>{label}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
+      <ConversationStage
+        onBrief={(b) => extract(b.slice(0, BRIEF_MAX))}
+        onTypeInstead={(turns) => {
+          // Keep what the owner already said, so typing continues the conversation.
+          const said = turns.filter((x: Turn) => x.role === "user").map((x) => x.text).join(" ");
+          if (said && !brief.trim()) setBrief(said.slice(0, BRIEF_MAX));
+          setStage("describe");
+        }}
+      />
     );
 
+  if (stage !== "describe")
+    return (
+      <ConfigWorkspace
+        phase={stage === "creating" ? "creating" : stage}
+        brief={brief}
+        draft={draft}
+        form={form}
+        setForm={setForm}
+        onFilled={() => setStage((s) => (s === "filling" ? "review" : s))}
+        onCreate={create}
+        onBack={back}
+        onRetry={() => (draft ? create() : extract(brief))}
+        error={error}
+        creatingStep={creatingStep}
+      />
+    );
+
+  return <Describe brief={brief} setBrief={setBrief} onCreate={() => extract(brief.trim())} onTalk={() => setStage("conversation")} />;
+}
+
+function Describe({ brief, setBrief, onCreate, onTalk }: { brief: string; setBrief: (s: string) => void; onCreate: () => void; onTalk: () => void }) {
+  const { t, lang } = useI18n();
+  const ready = brief.trim().length >= MIN_BRIEF;
+
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="stage-in mx-auto max-w-[820px] pt-6 sm:pt-16">
       <section className="text-center">
-        <h1 className="text-balance text-[1.9rem] sm:text-[2.5rem] sm:leading-[1.1]">{t.heroTitle}</h1>
-        <p className="mx-auto mt-2.5 max-w-lg text-balance text-muted">{t.heroSub}</p>
+        <h1 className="text-balance text-[2rem] leading-tight sm:text-[2.9rem] sm:leading-[1.08]">{t.heroTitle}</h1>
+        <p className="mx-auto mt-4 max-w-xl text-balance text-[1rem] text-muted">{t.describeSub}</p>
       </section>
 
       <form
-        className="card mt-5 p-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] focus-within:border-fg/30"
+        className="mt-8 rounded-2xl border border-line bg-subtle p-3 transition focus-within:border-fg/25 focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(17,17,20,0.04)]"
         onSubmit={(e) => {
           e.preventDefault();
-          build();
+          if (ready) onCreate();
         }}
       >
         <label htmlFor="brief" className="sr-only">
-          Describe your agent
+          {t.heroTitle}
         </label>
         <textarea
           id="brief"
           value={brief}
           onChange={(e) => setBrief(e.target.value.slice(0, BRIEF_MAX))}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) build();
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && ready) onCreate();
           }}
           placeholder={t.briefPlaceholder}
           rows={3}
-          className="w-full resize-none bg-transparent px-2 py-1.5 text-[1.02rem] leading-relaxed outline-none placeholder:text-muted/80"
+          className="block max-h-80 min-h-24 w-full resize-none bg-transparent px-3 py-2 text-[1rem] leading-relaxed outline-none [field-sizing:content] placeholder:text-muted/75"
         />
-        <div className="flex flex-wrap items-center gap-2 px-1">
-          <SpeakBrief lang={lang} onText={(txt) => setBrief((b) => (b ? `${b} ${txt}` : txt).slice(0, BRIEF_MAX))} />
-          <span className={`mono ml-auto ${brief.length > BRIEF_MAX - 50 ? "text-bad" : "text-muted"}`}>
+        <div className="mt-1 flex flex-wrap items-center gap-2 px-1">
+          <button type="button" className="btn btn-primary !h-9 !px-3.5 text-sm" onClick={onTalk}>
+            <Mic className="size-4" /> {t.talkToAgent}
+          </button>
+          <Dictate lang={lang} onText={(txt) => setBrief((brief ? `${brief} ${txt}` : txt).slice(0, BRIEF_MAX))} />
+          <span className={`mono ml-auto ${brief.length > BRIEF_MAX - 50 ? "text-bad" : "text-muted"}`} aria-live="polite">
             {brief.length}/{BRIEF_MAX}
           </span>
-          <button className="btn btn-primary !pr-3" disabled={brief.trim().length < 10}>
+          <button className="btn btn-primary !h-9 !pr-2 text-sm" disabled={!ready} title={ready ? undefined : t.needMore}>
             {t.build}
             <span className="grid size-6 place-items-center rounded-full bg-white/15">
               <ArrowUp className="size-3.5" />
             </span>
           </button>
         </div>
-        {error && (
-          <p role="alert" className="mx-1 mt-3 rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad">
-            {error}
-          </p>
-        )}
       </form>
 
-      <div className="mt-3 flex flex-wrap justify-center gap-2" aria-label={t.startWith}>
+      <div className="mt-4 flex flex-wrap justify-center gap-2" role="group" aria-label={t.startWith}>
         {STARTERS.map((s) => {
           const Icon = STARTER_ICONS[s.id] ?? Home;
           return (
-            <button key={s.id} type="button" className="chip" aria-pressed={brief === s.prompt} onClick={() => setBrief(s.prompt)}>
+            <button key={s.id} type="button" className="chip !text-[0.85rem]" aria-pressed={brief.trim() === s.prompt} onClick={() => setBrief(applyChip(brief, s.id))}>
               <Icon className="size-3.5" /> {lang === "hi" ? s.labelHi : s.label}
             </button>
           );
         })}
       </div>
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-2">
-        <ConversationProvider>
-          <Saathi
-            onBrief={(b) => {
-              setBrief(b.slice(0, BRIEF_MAX));
-              build(b.slice(0, BRIEF_MAX));
-            }}
-          />
-        </ConversationProvider>
-        <section className="card flex flex-col p-4">
-          <h2 className="text-[1.05rem]">{t.tryExample}</h2>
-          <ul className="mt-2 divide-y divide-line">
-            {EXAMPLE_PROMPTS.map((p) => (
-              <li key={p}>
-                <button type="button" onClick={() => setBrief(p)} className="w-full py-2 text-left text-sm text-fg-2 hover:text-fg">
-                  {p}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-auto flex flex-wrap items-center gap-2 pt-2.5 text-sm text-muted">
-            <SampleButton />
-          </div>
-        </section>
+      <p className="mt-10 text-center text-sm text-muted">{t.describeVoiceHint}</p>
+      <div className="mt-2 flex justify-center text-sm">
+        <SampleButton />
       </div>
     </div>
   );
 }
 
-// Voice interview with the Architect agent; it hands back the brief via the submit_brief client tool.
-function Saathi({ onBrief }: { onBrief: (brief: string) => void }) {
+// Scribe dictation: speech straight into the description box (no conversation).
+function Dictate({ onText, lang }: { onText: (t: string) => void; lang: string }) {
   const { t } = useI18n();
-  const done = useRef(false);
-  const v = useVoiceSession({
-    clientTools: {
-      submit_brief: ({ brief }: { brief?: unknown }) => {
-        if (typeof brief === "string" && !done.current) {
-          done.current = true;
-          setTimeout(() => {
-            v.stop();
-            onBrief(brief);
-          }, 2500); // let Saathi finish "building your assistant now"
-        }
-        return "ok";
-      },
-    },
-  });
-  const live = v.status === "connected" || v.status === "connecting";
-  const last = v.turns.slice(-3);
-
-  return (
-    <section className="card flex flex-col p-4">
-      <div className="flex items-center gap-3">
-        <Orb size={48} active={v.status === "connected"} speaking={v.isSpeaking} getInput={v.getInput} getOutput={v.getOutput} />
-        <div className="min-w-0">
-          <h2 className="text-[1.05rem]">{t.orTalk}</h2>
-          <p className="text-sm text-muted">{t.saathiHint}</p>
-        </div>
-      </div>
-      <ul className="mt-2.5 space-y-1.5" aria-live="polite">
-        {last.map((turn) => (
-          <li key={turn.id} className={`rounded-xl px-3 py-2 text-sm ${turn.role === "agent" ? "bg-subtle" : "ml-6 bg-fg text-white"}`}>
-            {turn.text}
-          </li>
-        ))}
-      </ul>
-      {v.error && (
-        <p role="alert" className="mt-3 text-sm text-bad">
-          {v.error}
-        </p>
-      )}
-      <div className="mt-auto pt-3">
-        {live ? (
-          <button className="btn btn-ghost" onClick={() => v.stop()}>
-            <Square className="size-3.5" /> {t.endCall}
-          </button>
-        ) : (
-          <button
-            className="btn btn-primary"
-            onClick={() => {
-              done.current = false;
-              v.start(() => api("/architect/session"));
-            }}
-          >
-            <Mic className="size-4" /> {t.talkToSaathi}
-          </button>
-        )}
-      </div>
-    </section>
-  );
-}
-
-// Fallback: record, transcribe with Scribe, drop the text into the box.
-function SpeakBrief({ onText, lang }: { onText: (t: string) => void; lang: string }) {
   const [rec, setRec] = useState<MediaRecorder | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  useEffect(() => () => rec?.stream.getTracks().forEach((t) => t.stop()), [rec]);
+  useEffect(() => () => rec?.stream.getTracks().forEach((x) => x.stop()), [rec]);
 
   const start = async () => {
     setErr(null);
@@ -218,7 +186,7 @@ function SpeakBrief({ onText, lang }: { onText: (t: string) => void; lang: strin
       const chunks: Blob[] = [];
       mr.ondataavailable = (e) => chunks.push(e.data);
       mr.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
+        stream.getTracks().forEach((x) => x.stop());
         setBusy(true);
         try {
           const fd = new FormData();
@@ -235,19 +203,19 @@ function SpeakBrief({ onText, lang }: { onText: (t: string) => void; lang: strin
       mr.start();
       setRec(mr);
     } catch {
-      setErr("Microphone is blocked. Allow it in the address bar.");
+      setErr(t.micBlocked);
     }
   };
 
   return (
     <span className="flex items-center gap-2">
       {rec ? (
-        <button type="button" className="btn btn-ghost !h-9 text-sm" onClick={() => (rec.stop(), setRec(null))}>
-          <Square className="size-3.5 text-bad" /> Stop
+        <button type="button" className="btn btn-ghost !h-9 !px-3 text-sm" onClick={() => (rec.stop(), setRec(null))}>
+          <Square className="size-3.5 text-bad" /> {t.stopDictation}
         </button>
       ) : (
-        <button type="button" className="btn btn-ghost !h-9 text-sm" onClick={start} disabled={busy} aria-label="Dictate your description">
-          {busy ? <Loader2 className="size-4 animate-spin" /> : <Mic className="size-4" />} {busy ? "Transcribing…" : "Dictate"}
+        <button type="button" className="btn btn-ghost !h-9 !px-3 text-sm" onClick={start} disabled={busy} aria-label={t.dictate}>
+          {busy ? <Loader2 className="size-4 animate-spin" /> : null} {busy ? t.transcribing : t.dictate}
         </button>
       )}
       {err && <span className="text-sm text-bad">{err}</span>}

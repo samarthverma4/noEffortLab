@@ -30,6 +30,7 @@ const draft: LlmDraft = {
   tools: ["calcom_booking", "transfer_to_human"],
   successCriteria: [{ id: "booked", name: "Booked", goal: "Appointment booked" }],
   dataFields: [{ id: "preferred_date", description: "Date wanted", type: "string" }],
+  unspecified: [],
 };
 const voice = { id: "v1", name: "Asha" };
 

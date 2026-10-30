@@ -3,15 +3,19 @@
 /* noEffortLabs: quiet monochrome canvas, hairline borders, black pill actions.
    Colour lives in one place only: the voice orb. */
 @theme {
-  --color-fg: #0a0a0a;
-  --color-fg-2: #3f3f46;
-  --color-muted: #71717a;
-  --color-line: #ebebeb;
-  --color-subtle: #f6f6f7;
+  --color-fg: #111114;
+  --color-fg-2: #3c3c45;
+  --color-muted: #85858f;
+  --color-line: #e8e8ee;
+  --color-subtle: #fafafc;
   --color-paper: #ffffff;
-  --color-side: #fafafa;
-  --color-accent: #5b4cf0;
-  --color-accent-soft: #f3f2ff;
+  --color-side: #fafafc;
+  --color-primary: #151517;
+  --color-lavender: #b9a5f5;
+  --color-powder: #94cef4;
+  --color-blush: #e5b6eb;
+  --color-accent: #7b6cf0;
+  --color-accent-soft: #f4f2ff;
   --color-ok: #15803d;
   --color-ok-soft: #ecfdf3;
   --color-warn: #b45309;
@@ -73,7 +77,7 @@ h1 {
 }
 .btn-primary,
 .btn-accent {
-  background: var(--color-fg);
+  background: var(--color-primary);
   color: #fff;
 }
 .btn-primary:hover:not(:disabled),
@@ -133,27 +137,40 @@ h1 {
   color: #fff;
 }
 
-/* ---- Voice orb: a soft gradient sphere that swells with live audio ---- */
+/* ---- Voice orb: a soft pastel sphere (lavender, powder blue, blush, a hint of cyan) ----
+   idle: slow drift and breathing. listening: a little larger, follows the mic.
+   processing: quieter and concentrated. speaking: follows the agent's audio. */
 .orb {
-  --o1: #a5b4fc;
-  --o2: #c4b5fd;
-  --o3: #f0abfc;
-  --o4: #7dd3fc;
+  --o1: #b9a5f5;
+  --o2: #94cef4;
+  --o3: #e5b6eb;
+  --o4: #a8e3ef;
+  --spin: 18s;
   position: relative;
   border-radius: 999px;
-  transition: transform 0.12s ease-out;
-}
-.orb[data-mode="speaking"] {
-  --o1: #fdba74;
-  --o2: #f9a8d4;
-  --o3: #c4b5fd;
-  --o4: #fde68a;
+  transition: transform 0.18s ease-out;
 }
 .orb[data-mode="listening"] {
-  --o1: #67e8f9;
-  --o2: #a5b4fc;
-  --o3: #86efac;
-  --o4: #c4b5fd;
+  --o1: #94cef4;
+  --o2: #b9a5f5;
+  --o3: #a8e3ef;
+  --o4: #c9b8f7;
+  --spin: 9s;
+}
+.orb[data-mode="speaking"] {
+  --o1: #e5b6eb;
+  --o2: #b9a5f5;
+  --o3: #94cef4;
+  --o4: #f2c9ea;
+  --spin: 7s;
+}
+.orb[data-mode="processing"] {
+  --o1: #b9a5f5;
+  --o2: #9c8ce8;
+  --o3: #94cef4;
+  --o4: #b9a5f5;
+  --spin: 4s;
+  animation: orb-focus 1.8s ease-in-out infinite;
 }
 .orb-glow,
 .orb-body {
@@ -161,28 +178,33 @@ h1 {
   inset: 0;
   border-radius: 999px;
   background: conic-gradient(from var(--orb-angle, 0deg), var(--o1), var(--o2), var(--o3), var(--o4), var(--o1));
-  animation: orb-spin 14s linear infinite;
+  animation: orb-spin var(--spin) linear infinite;
 }
 .orb-glow {
-  filter: blur(28px);
-  opacity: 0.55;
-  transform: scale(0.92);
+  filter: blur(30px);
+  opacity: 0.5;
+  transform: scale(0.9);
 }
 .orb-body {
-  box-shadow: inset 0 -18px 36px rgba(0, 0, 0, 0.08);
+  box-shadow: inset 0 -16px 32px rgba(17, 17, 20, 0.06);
+}
+.orb-body::before {
+  /* soft inner drift so the colours mix organically instead of rotating rigidly */
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: 999px;
+  background: radial-gradient(circle at 30% 70%, var(--o3), transparent 55%), radial-gradient(circle at 75% 30%, var(--o2), transparent 50%);
+  filter: blur(14px);
+  opacity: 0.7;
+  animation: orb-drift 11s ease-in-out infinite alternate;
 }
 .orb-body::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 46%), radial-gradient(circle at 70% 80%, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 40%);
-}
-.orb[data-mode="speaking"] .orb-body,
-.orb[data-mode="speaking"] .orb-glow,
-.orb[data-mode="listening"] .orb-body,
-.orb[data-mode="listening"] .orb-glow {
-  animation-duration: 5s;
+  background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0) 45%), radial-gradient(circle at 70% 82%, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 40%);
 }
 @property --orb-angle {
   syntax: "<angle>";
@@ -194,6 +216,14 @@ h1 {
     --orb-angle: 360deg;
   }
 }
+@keyframes orb-drift {
+  from {
+    transform: translate(-4%, 3%) scale(0.96);
+  }
+  to {
+    transform: translate(4%, -3%) scale(1.04);
+  }
+}
 @keyframes orb-breathe {
   0%,
   100% {
@@ -203,14 +233,79 @@ h1 {
     transform: scale(1.02);
   }
 }
+@keyframes orb-focus {
+  0%,
+  100% {
+    transform: scale(0.95);
+  }
+  50% {
+    transform: scale(0.98);
+  }
+}
 .orb[data-mode="idle"] {
-  animation: orb-breathe 4s ease-in-out infinite;
+  animation: orb-breathe 5s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .orb,
   .orb-glow,
-  .orb-body {
+  .orb-body,
+  .orb-body::before {
     animation: none !important;
+  }
+}
+
+/* ---- Agent builder: field fill + ghost cursor ---- */
+.cfg-field {
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.3s, opacity 0.35s, transform 0.35s;
+}
+.cfg-field[data-state="waiting"] {
+  opacity: 0.55;
+}
+.cfg-field[data-state="active"] {
+  border-color: var(--color-lavender);
+  box-shadow: 0 0 0 4px rgba(185, 165, 245, 0.22);
+}
+.cfg-field[data-state="done"] {
+  border-color: var(--color-line);
+}
+.ghost-cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 40;
+  pointer-events: none;
+  will-change: transform;
+}
+.ghost-cursor .halo {
+  position: absolute;
+  left: -10px;
+  top: -10px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(185, 165, 245, 0.35);
+  transform: scale(0);
+  transition: transform 0.25s ease-out, opacity 0.35s;
+}
+.ghost-cursor[data-click="true"] .halo {
+  transform: scale(1);
+}
+@keyframes stage-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.stage-in {
+  animation: stage-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage-in {
+    animation: none;
   }
 }
 

@@ -81,7 +81,7 @@ async function say(system: string, history: Turn[]): Promise<string> {
 // LLM-facing shape: plain objects and arrays only (structured outputs do not do records).
 const LlmDraft = z.object({
   name: z.string().describe("Short agent name, e.g. 'Meera Clinic Receptionist'"),
-  businessName: z.string(),
+  businessName: z.string().describe("Business name exactly as the owner said it; empty string if they did not say one"),
   useCase: z.enum(USE_CASES),
   pack: z.enum(PACKS).describe("Industry compliance pack that fits best"),
   tone: z.enum(TONES),
@@ -92,8 +92,8 @@ const LlmDraft = z.object({
   flow: z
     .array(z.object({ id: z.string(), title: z.string(), instruction: z.string(), next: z.array(z.string()) }))
     .describe("3-7 conversation steps; ids are short snake_case; next lists the following step ids"),
-  guardrails: z.array(z.string()).describe("Business-specific rules beyond the industry pack, plain language"),
-  handOffConditions: z.array(z.string()).describe("When to transfer to a human"),
+  guardrails: z.array(z.string()).describe("Business-specific rules the owner stated or clearly implied, beyond the industry pack; empty if none"),
+  handOffConditions: z.array(z.string()).describe("When to transfer to a human, as the owner described; empty if they did not mention hand-off"),
   languages: z.array(z.string()).describe("ElevenLabs language codes, primary first"),
   hinglish: z.boolean().describe("True if callers will likely mix Hindi and English"),
   voiceStyle: z.object({
@@ -106,8 +106,12 @@ const LlmDraft = z.object({
   tools: z.array(z.enum(["calcom_booking", "slack_notify", "transfer_to_human"])),
   successCriteria: z.array(z.object({ id: z.string(), name: z.string(), goal: z.string() })).describe("1-3 checks that define a successful call"),
   dataFields: z.array(z.object({ id: z.string(), description: z.string(), type: z.enum(["string", "boolean", "number"]) })).describe("Facts to extract from each call, e.g. preferred_date"),
+  unspecified: z
+    .array(z.enum(["businessName", "languages", "tone", "escalation", "actions", "instructions"]))
+    .describe("Which of these the owner did NOT state or clearly imply (you filled a default or left it empty). The UI asks the owner to confirm these."),
 });
 export type LlmDraft = z.infer<typeof LlmDraft>;
+export { LlmDraft as LlmDraftSchema };
 
 const LANG_CODES = LANGUAGES.map((l) => `${l.code}=${l.name}`).join(", ");
 
@@ -185,6 +189,7 @@ export function configToDraft(c: AgentConfig): Omit<LlmDraft, "voiceStyle"> & { 
     tools: [...c.tools.filter((t) => t.kind !== "webhook" && t.kind !== "end_call").map((t) => t.kind as "calcom_booking" | "slack_notify"), ...(c.handOff.enabled ? (["transfer_to_human"] as const) : [])],
     successCriteria: c.successCriteria,
     dataFields: c.dataFields,
+    unspecified: [],
     voice: c.voice.name,
   };
 }

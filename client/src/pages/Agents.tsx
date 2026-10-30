@@ -4,6 +4,7 @@ import { api, type AgentRecord } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { getPack } from "../../../server/src/lib/packs";
 import { langName } from "../../../server/src/lib/languages";
+import { applyChange, emitAgent, onAgent } from "../lib/agentEvents";
 
 export function Agents() {
   const { t, lang } = useI18n();
@@ -12,6 +13,7 @@ export function Agents() {
   useEffect(() => {
     api<AgentRecord[]>("/agents").then(setAgents).catch((e) => setError(e.message));
   }, []);
+  useEffect(() => onAgent((c) => setAgents((list) => (list ? applyChange(list, c) : list))), []);
 
   if (error) return <p className="text-bad">{error}</p>;
   if (!agents) return <p className="text-muted">Loading…</p>;
@@ -33,7 +35,7 @@ export function Agents() {
     <section>
       <h1 className="text-3xl font-semibold">{t.myAssistants}</h1>
       <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {agents.map((a) => {
+        {agents.filter((a) => !a.archived).map((a) => {
           const pack = getPack(a.config.pack);
           return (
             <li key={a.id}>
@@ -52,6 +54,41 @@ export function Agents() {
           );
         })}
       </ul>
+      <ArchivedList agents={agents.filter((a) => a.archived)} />
+    </section>
+  );
+}
+
+function ArchivedList({ agents }: { agents: AgentRecord[] }) {
+  const { t } = useI18n();
+  const [err, setErr] = useState<string | null>(null);
+  if (!agents.length) return null;
+  return (
+    <section className="mt-10">
+      <h2 className="text-lg">{t.mArchived}</h2>
+      <ul className="mt-3 divide-y divide-line rounded-2xl border border-line">
+        {agents.map((a) => (
+          <li key={a.id} className="flex items-center gap-3 px-4 py-2.5">
+            <Link to={`/agents/${a.id}`} className="truncate hover:underline">
+              {a.config.name}
+            </Link>
+            <button
+              className="btn btn-ghost !h-8 ml-auto text-sm"
+              onClick={async () => {
+                setErr(null);
+                try {
+                  emitAgent({ agent: await api<AgentRecord>(`/agents/${a.id}`, { method: "PATCH", json: { archived: false } }) });
+                } catch (e) {
+                  setErr(e instanceof Error ? e.message : String(e));
+                }
+              }}
+            >
+              {t.mUnarchive}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {err && <p className="mt-2 text-sm text-bad">{err}</p>}
     </section>
   );
 }

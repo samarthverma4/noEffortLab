@@ -21,6 +21,10 @@ export type AgentRecord = {
   readiness?: StressReport;
   phoneNumberId?: string | null;
   syncError?: string | null;
+  // Sidebar housekeeping. locked: owner edits are refused until unlocked (saveConfig).
+  pinned?: boolean;
+  archived?: boolean;
+  locked?: boolean;
   createdAt: string;
   updatedAt: string;
 };

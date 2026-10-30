@@ -60,6 +60,22 @@ agents.put("/:id", h(async (req, res) => {
   res.json(await saveConfig(rec, parsed.data, req.body?.note ?? "Edited in the editor"));
 }));
 
+// Sidebar menu: rename, pin, archive, lock. Rename is a real edit (pushed live, versioned);
+// the flags are housekeeping and do not touch the agent or its "last edited" order.
+agents.patch("/:id", h(async (req, res) => {
+  const rec = await loadAgent(res, req.params.id);
+  const parsed = z
+    .object({ name: z.string().trim().min(1).max(80).optional(), pinned: z.boolean().optional(), archived: z.boolean().optional(), locked: z.boolean().optional() })
+    .safeParse(req.body);
+  if (!parsed.success) throw bad("Give the agent a name between 1 and 80 characters.");
+  const { name, ...flags } = parsed.data;
+  // Unlocking first lets "unlock and rename" in one request work.
+  if (flags.locked === false) rec.locked = false;
+  if (name !== undefined && name !== rec.config.name) await saveConfig(rec, { ...rec.config, name }, `Renamed to ${name}`);
+  Object.assign(rec, flags);
+  res.json(await put("agents", rec));
+}));
+
 agents.delete("/:id", h(async (req, res) => {
   const rec = await loadAgent(res, req.params.id);
   if (rec.elevenAgentId) await eleven().conversationalAi.agents.delete(rec.elevenAgentId).catch(() => {});

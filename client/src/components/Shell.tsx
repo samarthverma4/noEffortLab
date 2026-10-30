@@ -5,6 +5,8 @@ import { SquarePen, Search, LibraryBig, Sparkles, Languages, PanelLeftClose, Pan
 import { api, type AgentRecord, type Status } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { OrbDot } from "./Orb";
+import { AgentList } from "./AgentList";
+import { applyChange, onAgent } from "../lib/agentEvents";
 
 export function Logo({ size = 20 }: { size?: number }) {
   return (
@@ -53,6 +55,7 @@ export function Shell() {
     api<AgentRecord[]>("/agents").then(setAgents).catch(() => setAgents([]));
     setDrawer(false);
   }, [loc.pathname]);
+  useEffect(() => onAgent((c) => setAgents((list) => (list ? applyChange(list, c) : list))), []);
   useEffect(() => {
     if (!drawer) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDrawer(false);
@@ -140,7 +143,6 @@ function SidebarBody({
   useEffect(() => {
     if (searching) search.current?.focus();
   }, [searching]);
-  const shown = (agents ?? []).filter((a) => !q.trim() || (a.config.name || "").toLowerCase().includes(q.trim().toLowerCase()));
 
   return (
     <div className="flex h-full flex-col">
@@ -178,16 +180,7 @@ function SidebarBody({
           />
         )}
         <p className="px-2.5 pb-1.5 text-sm text-muted">{t.sideRecents}</p>
-        <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pb-3">
-          {agents && shown.length === 0 && <li className="px-2.5 py-1.5 text-sm text-muted">{t.sideNoAgents}</li>}
-          {shown.map((a) => (
-            <li key={a.id}>
-              <NavLink to={`/agents/${a.id}`} className={({ isActive }) => `block truncate rounded-lg px-2.5 py-1.5 text-[0.94rem] ${isActive ? "bg-black/[0.06]" : "hover:bg-black/5"}`}>
-                {a.config.name || a.brief.slice(0, 40)}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
+        <AgentList agents={agents} query={q} />
       </div>
 
       <div className="shrink-0 border-t border-line p-2">

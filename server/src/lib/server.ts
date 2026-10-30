@@ -55,6 +55,7 @@ export const checkToolSecret = (req: Request) => req.get("x-noeffort-secret") ==
 // Save a new config: validate, version, push to ElevenLabs. ElevenLabs errors are kept on the
 // record (syncError) instead of failing the save, so the owner never loses an edit.
 export async function saveConfig(rec: AgentRecord, config: AgentConfig, note: string) {
+  if (rec.locked) throw bad("This agent is locked. Unlock it from the ⋯ menu next to its name in the sidebar to make changes.", 423);
   const parsed = AgentConfig.parse(config);
   rec.versions = [{ at: new Date().toISOString(), note, config: rec.config }, ...rec.versions].slice(0, 30);
   rec.config = parsed;

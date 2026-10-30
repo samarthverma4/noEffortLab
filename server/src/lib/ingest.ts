@@ -11,6 +11,8 @@ export const callerId = (agentId: string, key: string) => `${agentId}:${key.repl
 export async function ingestConversation(conversationId: string, rec: AgentRecord, alert = true): Promise<CallRecord | null> {
   const conv = await fetchConversation(conversationId);
   if (String(conv.status) !== "done" && String(conv.status) !== "failed") return null;
+  // Simulated calls (AI customer vs the agent) never become call records, caller memory or alerts.
+  if (conv.conversationInitiationClientData?.dynamicVariables?.ne_channel === "simulation") return null;
   const base = toCallRecord(conv, rec);
   const nativeFlag = base.data.needs_attention === true;
   let call: CallRecord = {

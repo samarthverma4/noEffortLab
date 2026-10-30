@@ -6,7 +6,7 @@ import { z } from "zod";
 import { nanoid } from "nanoid";
 import { AgentConfig, PACKS, TONES, USE_CASES } from "./schema.js";
 import { BASE_RULES, getPack } from "./packs.js";
-import { LANGUAGES } from "./languages.js";
+import { LANGUAGES, langName } from "./languages.js";
 import type { TranscriptTurn } from "./store.js";
 
 // The "builder brain": it never talks to callers (ElevenAgents does that). It turns briefs
@@ -349,6 +349,69 @@ export async function analyseCall(c: AgentConfig, transcript: TranscriptTurn[]) 
     CallInsight,
     `You review calls handled by a voice agent for a busy, non-technical owner. Flag a call for attention if: the caller was upset, an emergency or safety issue came up, the agent broke a rule, the agent could not help, or a human callback was promised.`,
     `Agent: ${c.name} (${c.businessName}). Goals: ${c.goals.join("; ")}\n\nTranscript:\n${transcriptText(transcript)}`,
+    "low",
+  );
+}
+
+// ---------- Simulated call: an AI customer phoning the real agent ----------
+
+const SimCaller = z.object({
+  name: z.string().describe("Caller's first name, Indian, e.g. 'Ramesh'"),
+  gender: z.enum(["male", "female"]),
+  language: z.string().describe("Language code the caller speaks; one of the agent's languages"),
+  intent: z.string().describe("What the caller wants, one short sentence for the owner, e.g. 'Book a cleaning for tomorrow evening'"),
+  persona: z.string().describe("Second-person role-play notes: who you are, what you want, how you talk, and one realistic twist you bring up midway (change of time or quantity, a follow-up question, a mild objection)"),
+});
+export type SimCaller = z.infer<typeof SimCaller>;
+
+// Scenario flavours so repeated simulations do not all sound the same.
+const SIM_FLAVOURS = [
+  "a straightforward caller who knows what they want",
+  "a caller who changes one detail midway (time, quantity or date)",
+  "a caller who asks one question the agent may not be able to answer",
+  "a polite but hurried caller who wants it done quickly",
+  "a first-time caller comparing options before deciding",
+];
+
+export async function makeSimCaller(c: AgentConfig) {
+  const flavour = SIM_FLAVOURS[Math.floor(Math.random() * SIM_FLAVOURS.length)];
+  return structured(
+    SimCaller,
+    `You invent one realistic Indian customer who phones a business's voice agent, for an in-app test call. The caller must fit what this business actually does and want something the agent is designed to handle. Make them ${flavour}. Speak one of the agent's languages (prefer the first). Never make them adversarial or abusive.`,
+    `Business agent:\n${JSON.stringify({ name: c.name, business: c.businessName, useCase: c.useCase, goals: c.goals, languages: c.languages, capabilities: capabilities(c) })}`,
+    "low",
+  );
+}
+
+const SimLine = z.object({
+  line: z.string().describe("What the caller says next, exactly as spoken. 1-2 short sentences. No stage directions, no brackets, no speaker label."),
+  endCall: z.boolean().describe("True when this line closes the call (thanks/goodbye)"),
+});
+
+// The caller's next spoken line, given the conversation so far. Personal details the agent asks
+// for are invented on the spot: this is a test call, nothing real is booked.
+export async function simCallerLine(c: AgentConfig, caller: SimCaller, transcript: TranscriptTurn[], turn: number, maxTurns: number) {
+  const wrap = turn >= maxTurns - 2 ? " The call has gone on long enough: wrap up politely now." : "";
+  return structured(
+    SimLine,
+    `You are ${caller.name}, a customer on a phone call with ${c.businessName || c.name}'s voice assistant. ${caller.persona}\nTalk like a real person on the phone in India: short, natural sentences, in ${langName(caller.language)} (Hinglish is fine if that is how you speak). Respond to what the assistant just said. If asked for your name or phone number, give a believable made-up one. Bring up your twist once, naturally. When your need is handled, or the assistant clearly cannot help after a fair try, thank them and say goodbye and set endCall.${wrap}`,
+    `Call so far:\n${transcriptText(transcript)}\n\nYour next line:`,
+    "low",
+  );
+}
+
+const SimReview = z.object({
+  intent: z.string().describe("What the customer wanted, one sentence"),
+  outcome: z.string().describe("What happened, one sentence, e.g. 'Appointment booked for Thursday 4:30 pm (sandbox)'"),
+  resolved: z.boolean().describe("Whether the customer's need was handled"),
+  issues: z.array(z.string()).describe("Problems or unanswered questions, one sentence each; empty if none"),
+});
+
+export async function reviewSimCall(c: AgentConfig, caller: SimCaller, transcript: TranscriptTurn[]) {
+  return structured(
+    SimReview,
+    `You review a test call between an AI customer and a business's voice agent, for a non-technical owner. Tool results in a test call come from a sandbox: say so where it matters ("booked (test only)"). List issues only if the agent did something wrong, missed something, or left a question unanswered.`,
+    `Agent: ${c.name} (${c.businessName}). Goals: ${c.goals.join("; ")}\nCustomer's intent going in: ${caller.intent}\n\nTranscript:\n${transcriptText(transcript)}`,
     "low",
   );
 }

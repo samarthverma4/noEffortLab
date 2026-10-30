@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { ConversationProvider } from "@elevenlabs/react";
-import { Mic, Square, Send, Undo2, Wrench, Zap, Phone } from "lucide-react";
+import { Mic, Square, Send, Undo2, Wrench, Zap, PhoneCall } from "lucide-react";
 import { api, visitorId, type AgentRecord } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
 import { useVoiceSession } from "../../lib/useVoiceSession";
 import { Orb } from "../Orb";
+import { SimCallModal } from "./SimCallModal";
 import type { StudioProps } from "../../pages/Studio";
 
 export function TalkTab(props: StudioProps) {
@@ -21,7 +22,7 @@ export function TalkTab(props: StudioProps) {
 function Console({ agent }: { agent: AgentRecord }) {
   const { t } = useI18n();
   const v = useVoiceSession();
-  const [phoneSim, setPhoneSim] = useState(false);
+  const [simOpen, setSimOpen] = useState(false);
   const live = v.status === "connected";
   const scroller = useRef<HTMLOListElement>(null);
   useEffect(() => {
@@ -29,7 +30,7 @@ function Console({ agent }: { agent: AgentRecord }) {
   }, [v.turns.length]);
 
   const begin = () =>
-    v.start(() => api(`/agents/${agent.id}/session?visitor=${encodeURIComponent(visitorId())}${phoneSim ? "&channel=phone" : ""}`));
+    v.start(() => api(`/agents/${agent.id}/session?visitor=${encodeURIComponent(visitorId())}`));
 
   return (
     <section className="card p-5" aria-label="Test console">
@@ -52,11 +53,11 @@ function Console({ agent }: { agent: AgentRecord }) {
               <Mic className="size-5" /> {t.startCall}
             </button>
           )}
-          <label className="flex items-center gap-2 text-sm text-muted">
-            <input type="checkbox" checked={phoneSim} onChange={(e) => setPhoneSim(e.target.checked)} disabled={live} />
-            <Phone className="size-4" /> Simulate a phone call
-          </label>
+          <button className="btn btn-ghost" onClick={() => setSimOpen(true)} disabled={!agent.elevenAgentId || live || v.status === "connecting"} title={t.scSimulateHint}>
+            <PhoneCall className="size-4" /> {t.scSimulate}
+          </button>
         </div>
+        {simOpen && <SimCallModal agent={agent} onClose={() => setSimOpen(false)} />}
         {v.error && (
           <p role="alert" className="mt-3 rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad">
             {v.error}

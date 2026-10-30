@@ -10,6 +10,7 @@ import { hooks } from "./routes/hooks.js";
 import { errorHandler, pushToEleven, workspaceCookie } from "./lib/server.js";
 import { connectStore, getSetting, listAll, put, setSetting, storeBackend, type AgentRecord } from "./lib/store.js";
 import { ensurePostCallWebhook } from "./lib/eleven.js";
+import { COMPILE_VERSION } from "./lib/compile.js";
 import { env, isPublicUrl } from "./lib/env.js";
 
 const app = express();
@@ -49,12 +50,14 @@ async function syncPublicUrl() {
   const hook = await ensurePostCallWebhook();
   if (hook.id) console.log(`Post-call webhook ready (${hook.id})`);
   const last = await getSetting<string>("publicAppUrl");
-  if (!hook.changed && last === env.appUrl) return;
+  const compiled = await getSetting<string>("compileVersion");
+  if (!hook.changed && last === env.appUrl && compiled === COMPILE_VERSION) return;
   const agents = (await listAll<AgentRecord>("agents")).filter((a) => a.elevenAgentId);
   for (const a of agents) {
     await pushToEleven(a);
     await put("agents", a);
   }
   await setSetting("publicAppUrl", env.appUrl);
+  await setSetting("compileVersion", COMPILE_VERSION);
   console.log(`Updated ${agents.length} agent(s) on ElevenLabs to use ${env.appUrl}`);
 }

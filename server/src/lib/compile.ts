@@ -95,6 +95,14 @@ function toolUrl(ctx: CompileContext, path: string) {
   return `${ctx.appUrl}/api/tools/${path}?agent=${encodeURIComponent(ctx.agentKey)}`;
 }
 
+// Bump when compiled output changes in a way existing agents must pick up; the server re-pushes
+// every agent on start when this differs from the stored value (syncPublicUrl).
+export const COMPILE_VERSION = "2026-10-30.sim";
+
+// Filled in by ElevenLabs, never by the model: lets the tool endpoints recognise a simulated
+// call and answer from a sandbox instead of booking, alerting or relaying for real.
+const CONVERSATION = { ne_conversation: { type: "string" as const, dynamicVariable: "system__conversation_id" } };
+
 function webhookTools(c: AgentConfig, ctx: CompileContext): ElevenLabs.PromptAgentApiModelInputToolsItem[] {
   const headers = { "x-noeffort-secret": ctx.toolSecret };
   const out: ElevenLabs.PromptAgentApiModelInputToolsItem[] = [];
@@ -109,7 +117,7 @@ function webhookTools(c: AgentConfig, ctx: CompileContext): ElevenLabs.PromptAge
           url: toolUrl(ctx, "calcom/availability"),
           method: "POST",
           requestHeaders: headers,
-          requestBodySchema: { type: "object", required: ["date"], properties: { date: str("Date in YYYY-MM-DD") } },
+          requestBodySchema: { type: "object", required: ["date"], properties: { date: str("Date in YYYY-MM-DD"), ...CONVERSATION } },
         },
       });
       out.push({
@@ -128,6 +136,7 @@ function webhookTools(c: AgentConfig, ctx: CompileContext): ElevenLabs.PromptAge
               name: str("Caller's full name"),
               phone: str("Caller's phone number"),
               reason: str("Reason for the visit, in a few words"),
+              ...CONVERSATION,
             },
           },
         },
@@ -145,7 +154,7 @@ function webhookTools(c: AgentConfig, ctx: CompileContext): ElevenLabs.PromptAge
           requestBodySchema: {
             type: "object",
             required: ["message"],
-            properties: { message: str("One-line alert for the owner"), urgency: { type: "string", description: "low, medium or high", enum: ["low", "medium", "high"] } },
+            properties: { message: str("One-line alert for the owner"), urgency: { type: "string", description: "low, medium or high", enum: ["low", "medium", "high"] }, ...CONVERSATION },
           },
         },
       });
@@ -158,7 +167,7 @@ function webhookTools(c: AgentConfig, ctx: CompileContext): ElevenLabs.PromptAge
           url: toolUrl(ctx, `relay/${encodeURIComponent(t.name)}`),
           method: "POST",
           requestHeaders: headers,
-          requestBodySchema: { type: "object", required: ["details"], properties: { details: str("Everything relevant, as a short summary") } },
+          requestBodySchema: { type: "object", required: ["details"], properties: { details: str("Everything relevant, as a short summary"), ...CONVERSATION } },
         },
       });
   }

@@ -9,6 +9,7 @@ import { sessionVars } from "../lib/memory.js";
 import { runStressTest } from "../lib/stress.js";
 import { getPack } from "../lib/packs.js";
 import { createSample } from "../lib/samples.js";
+import { getSim, startSim } from "../lib/simcall.js";
 import { AgentConfig, BRIEF_MAX } from "../lib/schema.js";
 import { env } from "../lib/env.js";
 import { get, list, put, remove, setSetting, type AgentRecord, type BookingRecord, type CallRecord, type CampaignRecord, type StressReport } from "../lib/store.js";
@@ -81,6 +82,39 @@ agents.delete("/:id", h(async (req, res) => {
   if (rec.elevenAgentId) await eleven().conversationalAi.agents.delete(rec.elevenAgentId).catch(() => {});
   await remove("agents", rec.id);
   res.json({ ok: true });
+}));
+
+// ---------- Simulated call (AI customer vs the live agent, in the browser) ----------
+
+agents.post("/:id/simcall", h(async (req, res) => {
+  const rec = await loadAgent(res, req.params.id);
+  if (!rec.elevenAgentId) throw bad(rec.syncError ? `Agent is not live yet: ${rec.syncError}` : "Agent is not live yet", 409);
+  if (!hasBuilder()) throw bad("Test calls need the builder model: set the Azure OpenAI or Anthropic variables in .env.", 500);
+  res.json({ id: startSim(rec).id });
+}));
+
+// Server-sent events: participants, status, turns, PCM audio, tool use, end.
+agents.get("/:id/simcall/:sid/events", h(async (req, res) => {
+  const sim = getSim(req.params.sid, await loadAgent(res, req.params.id));
+  if (!sim) throw bad("This test call has ended.", 404);
+  sim.attach(res);
+}));
+
+// The browser finished playing a customer line, so the agent may hear it now.
+agents.post("/:id/simcall/:sid/played", h(async (req, res) => {
+  const sim = getSim(req.params.sid, await loadAgent(res, req.params.id));
+  res.json({ ok: Boolean(sim?.played(Number(req.body?.turn))) });
+}));
+
+agents.delete("/:id/simcall/:sid", h(async (req, res) => {
+  getSim(req.params.sid, await loadAgent(res, req.params.id))?.end("stopped");
+  res.json({ ok: true });
+}));
+
+agents.post("/:id/simcall/:sid/review", h(async (req, res) => {
+  const sim = getSim(req.params.sid, await loadAgent(res, req.params.id));
+  if (!sim) throw bad("This test call is no longer available.", 404);
+  res.json(await sim.review());
 }));
 
 // ---------- Refine ----------

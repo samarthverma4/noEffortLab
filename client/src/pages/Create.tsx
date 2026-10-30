@@ -55,16 +55,13 @@ export function Create() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <section className="pt-4 text-center sm:pt-10">
-        <p className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-sm text-fg-2">
-          <span className="size-1.5 rounded-full bg-ok" aria-hidden="true" /> {t.tagline}
-        </p>
-        <h1 className="mt-5 text-balance text-4xl sm:text-[3.4rem] sm:leading-[1.05]">{t.heroTitle}</h1>
-        <p className="mx-auto mt-4 max-w-xl text-balance text-[1.05rem] text-muted">{t.heroSub}</p>
+      <section className="text-center">
+        <h1 className="text-balance text-[1.9rem] sm:text-[2.5rem] sm:leading-[1.1]">{t.heroTitle}</h1>
+        <p className="mx-auto mt-2.5 max-w-lg text-balance text-muted">{t.heroSub}</p>
       </section>
 
       <form
-        className="card mt-8 p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] focus-within:border-fg/30"
+        className="card mt-5 p-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] focus-within:border-fg/30"
         onSubmit={(e) => {
           e.preventDefault();
           build();
@@ -81,7 +78,7 @@ export function Create() {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) build();
           }}
           placeholder={t.briefPlaceholder}
-          rows={4}
+          rows={3}
           className="w-full resize-none bg-transparent px-2 py-1.5 text-[1.02rem] leading-relaxed outline-none placeholder:text-muted/80"
         />
         <div className="flex flex-wrap items-center gap-2 px-1">
@@ -103,7 +100,7 @@ export function Create() {
         )}
       </form>
 
-      <div className="mt-4 flex flex-wrap justify-center gap-2" aria-label={t.startWith}>
+      <div className="mt-3 flex flex-wrap justify-center gap-2" aria-label={t.startWith}>
         {STARTERS.map((s) => {
           const Icon = STARTER_ICONS[s.id] ?? Home;
           return (
@@ -114,7 +111,7 @@ export function Create() {
         })}
       </div>
 
-      <div className="mt-10 grid gap-4 sm:grid-cols-2">
+      <div className="mt-6 grid gap-3 sm:grid-cols-2">
         <ConversationProvider>
           <Saathi
             onBrief={(b) => {
@@ -123,18 +120,18 @@ export function Create() {
             }}
           />
         </ConversationProvider>
-        <section className="card flex flex-col p-5">
+        <section className="card flex flex-col p-4">
           <h2 className="text-[1.05rem]">{t.tryExample}</h2>
           <ul className="mt-2 divide-y divide-line">
             {EXAMPLE_PROMPTS.map((p) => (
               <li key={p}>
-                <button type="button" onClick={() => setBrief(p)} className="w-full py-2.5 text-left text-sm text-fg-2 hover:text-fg">
+                <button type="button" onClick={() => setBrief(p)} className="w-full py-2 text-left text-sm text-fg-2 hover:text-fg">
                   {p}
                 </button>
               </li>
             ))}
           </ul>
-          <div className="mt-auto flex flex-wrap items-center gap-2 pt-3 text-sm text-muted">
+          <div className="mt-auto flex flex-wrap items-center gap-2 pt-2.5 text-sm text-muted">
             <SampleButton />
           </div>
         </section>
@@ -165,15 +162,15 @@ function Saathi({ onBrief }: { onBrief: (brief: string) => void }) {
   const last = v.turns.slice(-3);
 
   return (
-    <section className="card flex flex-col p-5">
-      <div className="flex items-center gap-4">
-        <Orb size={56} active={v.status === "connected"} speaking={v.isSpeaking} getInput={v.getInput} getOutput={v.getOutput} />
+    <section className="card flex flex-col p-4">
+      <div className="flex items-center gap-3">
+        <Orb size={48} active={v.status === "connected"} speaking={v.isSpeaking} getInput={v.getInput} getOutput={v.getOutput} />
         <div className="min-w-0">
           <h2 className="text-[1.05rem]">{t.orTalk}</h2>
           <p className="text-sm text-muted">{t.saathiHint}</p>
         </div>
       </div>
-      <ul className="mt-3 space-y-1.5" aria-live="polite">
+      <ul className="mt-2.5 space-y-1.5" aria-live="polite">
         {last.map((turn) => (
           <li key={turn.id} className={`rounded-xl px-3 py-2 text-sm ${turn.role === "agent" ? "bg-subtle" : "ml-6 bg-fg text-white"}`}>
             {turn.text}
@@ -185,7 +182,7 @@ function Saathi({ onBrief }: { onBrief: (brief: string) => void }) {
           {v.error}
         </p>
       )}
-      <div className="mt-auto pt-4">
+      <div className="mt-auto pt-3">
         {live ? (
           <button className="btn btn-ghost" onClick={() => v.stop()}>
             <Square className="size-3.5" /> {t.endCall}

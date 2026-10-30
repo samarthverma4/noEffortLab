@@ -39,6 +39,17 @@ export async function signedUrl(agentId: string) {
   return r.signedUrl;
 }
 
+// Browser session credentials. WebRTC is preferred (echo cancellation, noise suppression,
+// jitter buffer); the signed WebSocket URL is the fallback if WebRTC can't connect.
+export async function sessionCredentials(agentId: string) {
+  const [rtc, url] = await Promise.allSettled([eleven().conversationalAi.conversations.getWebrtcToken({ agentId }), signedUrl(agentId)]);
+  if (rtc.status === "rejected" && url.status === "rejected") throw url.reason;
+  return {
+    conversationToken: rtc.status === "fulfilled" ? rtc.value.token : undefined,
+    signedUrl: url.status === "fulfilled" ? url.value : undefined,
+  };
+}
+
 // Post-call webhook: one workspace webhook pointing at our ingest route, attached per agent.
 // Webhook URLs can't be edited, so when the public address changes (a new tunnel) the old
 // webhook is replaced. Returns whether it changed, so callers can re-push agents.

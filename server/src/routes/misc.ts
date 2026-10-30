@@ -1,7 +1,7 @@
 import { Router } from "express";
 import multer from "multer";
 import { architectAgentId } from "../lib/architect.js";
-import { eleven, signedUrl, transcribe } from "../lib/eleven.js";
+import { eleven, sessionCredentials, transcribe } from "../lib/eleven.js";
 import { builderModel, builderProvider, hasBuilder } from "../lib/builder.js";
 import { env, isPublicUrl } from "../lib/env.js";
 import { sessionVars } from "../lib/memory.js";
@@ -35,7 +35,7 @@ misc.post("/stt", upload.single("audio"), h(async (req, res) => {
 // Voice interview that writes the brief.
 misc.get("/architect/session", h(async (_req, res) => {
   if (!env.hasEleven) throw bad("ELEVENLABS_API_KEY is not set on the server.", 500);
-  res.json({ signedUrl: await signedUrl(await architectAgentId()) });
+  res.json(await sessionCredentials(await architectAgentId()));
 }));
 
 // Phone numbers on the ElevenLabs account (Twilio or Exotel).
@@ -72,5 +72,5 @@ misc.get("/public/:slug", h(async (req, res) => {
   if (!req.query.session)
     return res.json({ name: rec.config.name, businessName: rec.config.businessName, languages: rec.config.languages, pack: rec.config.pack, welcome: rec.config.welcomeMessage });
   const visitor = typeof req.query.visitor === "string" ? req.query.visitor.slice(0, 64) : null;
-  res.json({ signedUrl: await signedUrl(rec.elevenAgentId), dynamicVariables: await sessionVars(rec, visitor, req.query.channel === "widget" ? "widget" : "web") });
+  res.json({ ...(await sessionCredentials(rec.elevenAgentId)), dynamicVariables: await sessionVars(rec, visitor, req.query.channel === "widget" ? "widget" : "web") });
 }));

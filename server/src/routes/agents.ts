@@ -3,7 +3,7 @@ import multer from "multer";
 import { z } from "zod";
 import { nanoid } from "nanoid";
 import { applyEdit, draftFromBrief, draftToConfig, hasBuilder } from "../lib/builder.js";
-import { eleven, listConversations, recommendVoice, signedUrl } from "../lib/eleven.js";
+import { eleven, listConversations, recommendVoice, sessionCredentials } from "../lib/eleven.js";
 import { ingestConversation } from "../lib/ingest.js";
 import { sessionVars } from "../lib/memory.js";
 import { runStressTest } from "../lib/stress.js";
@@ -117,7 +117,7 @@ agents.get("/:id/session", h(async (req, res) => {
   if (!rec.elevenAgentId) throw bad(rec.syncError ? `Agent is not live yet: ${rec.syncError}` : "Agent is not live yet", 409);
   const visitor = typeof req.query.visitor === "string" ? req.query.visitor : null;
   const channel = req.query.channel === "phone" ? "phone_sim" : "test";
-  res.json({ signedUrl: await signedUrl(rec.elevenAgentId), dynamicVariables: await sessionVars(rec, visitor, channel) });
+  res.json({ ...(await sessionCredentials(rec.elevenAgentId)), dynamicVariables: await sessionVars(rec, visitor, channel) });
 }));
 
 // Stress test runs in the background; the client polls.

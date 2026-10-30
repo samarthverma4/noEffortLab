@@ -7,7 +7,7 @@ import { useConversation, type ClientTools } from "@elevenlabs/react";
 
 export type Turn = { id: string; role: "user" | "agent"; text: string; at: number; latencyMs?: number };
 export type ToolEvent = { id: string; name: string; at: number; status: "running" | "done" | "error"; detail?: string };
-export type SessionInfo = { signedUrl: string; dynamicVariables?: Record<string, string | number | boolean> };
+export type SessionInfo = { conversationToken?: string; signedUrl?: string; dynamicVariables?: Record<string, string | number | boolean> };
 
 const now = () => performance.now();
 
@@ -18,6 +18,9 @@ export function useVoiceSession(opts: { clientTools?: ClientTools } = {}) {
   const [error, setError] = useState<string | null>(null);
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const userEndedAt = useRef<number | null>(null);
+  // WebSocket fallback, used only if the WebRTC connection fails before it connects.
+  const fallback = useRef<SessionInfo | null>(null);
+  const connected = useRef(false);
   const pendingLatency = useRef<number | null>(null);
 
   const conv = useConversation({
@@ -62,7 +65,22 @@ export function useVoiceSession(opts: { clientTools?: ClientTools } = {}) {
         const ev: ToolEvent = { id: p.tool_call_id ?? `${Date.now()}`, name: p.tool_name ?? "tool", at: Date.now(), status: p.is_error ? "error" : "done" };
         return i >= 0 ? t.map((x, k) => (k === i ? { ...x, status: ev.status } : x)) : [...t, ev];
       }),
-    onError: (message: string) => setError(friendly(message)),
+    onConnect: () => {
+      connected.current = true;
+      fallback.current = null;
+    },
+    onDisconnect: () => {
+      connected.current = false;
+    },
+    onError: (message: string) => {
+      const fb = fallback.current;
+      if (!connected.current && fb?.signedUrl) {
+        fallback.current = null;
+        conv.startSession({ signedUrl: fb.signedUrl, connectionType: "websocket", dynamicVariables: fb.dynamicVariables });
+        return;
+      }
+      setError(friendly(message));
+    },
   });
 
   const start = useCallback(
@@ -81,7 +99,14 @@ export function useVoiceSession(opts: { clientTools?: ClientTools } = {}) {
         setTools([]);
         setInterruptions(0);
         setStartedAt(Date.now());
-        conv.startSession({ signedUrl: s.signedUrl, connectionType: "websocket", dynamicVariables: s.dynamicVariables });
+        connected.current = false;
+        if (s.conversationToken) {
+          // WebRTC: browser-grade echo cancellation and noise suppression, smoother audio.
+          fallback.current = s;
+          conv.startSession({ conversationToken: s.conversationToken, connectionType: "webrtc", dynamicVariables: s.dynamicVariables });
+        } else if (s.signedUrl) {
+          conv.startSession({ signedUrl: s.signedUrl, connectionType: "websocket", dynamicVariables: s.dynamicVariables });
+        } else throw new Error("The server did not return a way to connect. Try again.");
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
       }

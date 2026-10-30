@@ -3,7 +3,6 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 // Builder UI in English or Hindi. Agents speak whatever languages they are configured for.
 const STRINGS = {
   en: {
-    tagline: "Voice agents, built from a sentence",
     myAssistants: "Agents",
     newAssistant: "New agent",
     heroTitle: "What should your voice agent do?",
@@ -33,7 +32,6 @@ const STRINGS = {
     flagged: "Needs your attention",
   },
   hi: {
-    tagline: "एक वाक्य से बना वॉइस एजेंट",
     myAssistants: "एजेंट",
     newAssistant: "नया एजेंट",
     heroTitle: "आपका वॉइस एजेंट क्या करे?",

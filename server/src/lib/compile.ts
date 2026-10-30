@@ -13,6 +13,10 @@ export type CompileContext = {
   postCallWebhookId?: string;
 };
 
+// Backchannels mean "go on", not "stop talking". Without these, a caller saying "okay" or
+// "haan" mid-sentence cuts the agent off. English, Hindi/Hinglish and common Indian fillers.
+export const BACKCHANNELS = ["ok", "okay", "hmm", "hm", "uh huh", "mm", "yes", "yeah", "right", "sure", "haan", "han", "haa", "ji", "haan ji", "achha", "accha", "theek hai", "thik hai", "हाँ", "हां", "जी", "अच्छा", "ठीक है"];
+
 export const OUTCOMES = ["booked", "qualified", "resolved", "promise_to_pay", "escalated", "callback", "not_interested", "unresolved"] as const;
 
 export function systemPrompt(c: AgentConfig): string {
@@ -237,6 +241,8 @@ export function compile(c: AgentConfig, ctx: CompileContext) {
       turnTimeout: c.pack === "civic" ? 10 : 7,
       silenceEndCallTimeout: 30,
       turnEagerness: c.pack === "civic" ? "patient" : "normal",
+      interruptionIgnoreTerms: BACKCHANNELS,
+      mergeWithDefaultIgnoreTerms: true,
     },
     languagePresets: Object.keys(languagePresets).length ? languagePresets : undefined,
   };

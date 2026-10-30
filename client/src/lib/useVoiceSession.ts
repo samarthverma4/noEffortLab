@@ -24,7 +24,8 @@ export function useVoiceSession(opts: { clientTools?: ClientTools } = {}) {
     clientTools: opts.clientTools,
     onMessage: (m) => {
       const role = m.source === "user" ? "user" : "agent";
-      const text = m.message?.trim();
+      // v4 expressive audio tags ("[happy]", "[warmly]") steer the voice; they are not words.
+      const text = m.message?.replace(/\[[a-z][a-z \-]{1,30}\]\s*/gi, "").trim();
       if (!text) return;
       if (role === "user") userEndedAt.current = now();
       setTurns((t) => {

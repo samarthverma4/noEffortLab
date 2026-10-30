@@ -173,7 +173,7 @@ export function mapTranscript(t: { role: string; message?: string | null; timeIn
     .filter((x) => x.message || x.toolCalls?.length)
     .map((x) => ({
       role: x.role === "user" ? "user" : "agent",
-      message: x.message ?? "",
+      message: (x.message ?? "").replace(/\[[a-z][a-z \-]{1,30}\]\s*/gi, "").trim(), // drop v4 audio tags
       t: x.timeInCallSecs,
       tool: x.toolCalls?.map((c) => c.toolName).filter(Boolean).join(", ") || undefined,
     }));

@@ -1,12 +1,12 @@
 import { eleven, recommendVoice } from "./eleven.js";
 import { getSetting, setSetting } from "./store.js";
 import { BRIEF_MAX } from "./schema.js";
-import { prune } from "./compile.js";
+import { BACKCHANNELS, prune } from "./compile.js";
 
 // The "Architect": an ElevenAgent that interviews the owner by voice (English, Hindi or
 // Hinglish) and hands the brief to the browser through the client tool `submit_brief`.
 
-const VERSION = "architect-v5";
+const VERSION = "architect-v6";
 
 const PROMPT = `# Personality
 You are Saathi, the friendly setup guide of noEffortLabs. You help shop owners, clinics, NGOs and small businesses in India create their own AI phone assistant just by talking. You are warm, patient and never technical.
@@ -22,7 +22,7 @@ Find out:
 6. How it should sound (friendly, calm, energetic...).
 
 # Tone
-Speak like a helpful person, not a form. Use the owner's language: if they speak Hindi or Hinglish, reply the same way. Keep every reply under two sentences. Never use words like prompt, LLM, webhook or API.
+Speak like a helpful person, not a form. Keep replies short: one acknowledgement and one question. Use the owner's language: if they speak Hindi or Hinglish, reply the same way. Keep every reply under two sentences. Never use words like prompt, LLM, webhook or API.
 
 # Finishing
 When you have enough, summarise in one sentence and ask "Shall I build it?". When they agree, call submit_brief with a clear English description of the assistant (under ${BRIEF_MAX - 100} characters, written as the owner would describe it), then say "Building your assistant now, it takes a few seconds."
@@ -60,6 +60,8 @@ export async function architectAgentId(): Promise<string> {
       },
     },
     tts: voice ? { voiceId: voice.id, modelId: "eleven_v4_turbo" as const } : undefined,
+    // Owners think aloud while describing their business: wait longer, and don't stop on "okay" / "haan".
+    turn: { turnEagerness: "patient" as const, turnTimeout: 10, interruptionIgnoreTerms: BACKCHANNELS, mergeWithDefaultIgnoreTerms: true },
     languagePresets: { hi: { overrides: { agent: { language: "hi" } } } },
   };
   // SDK types the create body with output models; the wire shape is identical.

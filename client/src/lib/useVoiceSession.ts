@@ -31,6 +31,7 @@ export function useVoiceSession(opts: { clientTools?: ClientTools } = {}) {
       const text = m.message?.replace(/\[[a-z][a-z \-]{1,30}\]\s*/gi, "").trim();
       if (!text) return;
       if (role === "user") userEndedAt.current = now();
+      fallback.current = null;
       setTurns((t) => {
         const last = t[t.length - 1];
         // Streamed/corrected agent replies arrive with the same response id: replace, don't duplicate.
@@ -67,14 +68,15 @@ export function useVoiceSession(opts: { clientTools?: ClientTools } = {}) {
       }),
     onConnect: () => {
       connected.current = true;
-      fallback.current = null;
     },
     onDisconnect: () => {
       connected.current = false;
     },
     onError: (message: string) => {
+      // WebRTC can report "connected" and still fail to carry audio (blocked UDP, strict NAT,
+      // a VPN), so the WebSocket fallback stays available until the agent has actually spoken.
       const fb = fallback.current;
-      if (!connected.current && fb?.signedUrl) {
+      if (fb?.signedUrl) {
         fallback.current = null;
         conv.startSession({ signedUrl: fb.signedUrl, connectionType: "websocket", dynamicVariables: fb.dynamicVariables });
         return;
@@ -100,15 +102,16 @@ export function useVoiceSession(opts: { clientTools?: ClientTools } = {}) {
         setInterruptions(0);
         setStartedAt(Date.now());
         connected.current = false;
+        if (!s.conversationToken && !s.signedUrl) throw new Error("The server did not return a way to connect. Try again.");
         if (s.conversationToken) {
-          // WebRTC: browser-grade echo cancellation and noise suppression, smoother audio.
+          // WebRTC first: browser-grade echo cancellation and noise suppression, smoother audio.
           fallback.current = s;
           conv.startSession({ conversationToken: s.conversationToken, connectionType: "webrtc", dynamicVariables: s.dynamicVariables });
-        } else if (s.signedUrl) {
-          conv.startSession({ signedUrl: s.signedUrl, connectionType: "websocket", dynamicVariables: s.dynamicVariables });
-        } else throw new Error("The server did not return a way to connect. Try again.");
+        } else {
+          conv.startSession({ signedUrl: s.signedUrl!, connectionType: "websocket", dynamicVariables: s.dynamicVariables });
+        }
       } catch (e) {
-        setError(e instanceof Error ? e.message : String(e));
+        setError(friendly(e instanceof Error ? e.message : String(e)));
       }
     },
     [conv],
@@ -143,7 +146,12 @@ export function useVoiceSession(opts: { clientTools?: ClientTools } = {}) {
   };
 }
 
+// The voice SDK surfaces its transport's internals (LiveKit RPC, ICE, data channels). None of
+// that means anything to a shop owner, so say what happened and what to do instead.
 function friendly(msg: string) {
-  if (/network|websocket|socket|closed/i.test(msg)) return "The connection dropped. Check your internet and start the call again.";
+  if (/application error|method handler|rpc|ice |datachannel|peer ?connection|pc connection|publish|track/i.test(msg))
+    return "The voice connection could not be set up on this network. Start the call again; if it keeps failing, try another Wi-Fi network or turn off any VPN.";
+  if (/network|websocket|socket|closed|timeout/i.test(msg)) return "The connection dropped. Check your internet and start the call again.";
+  if (/permission|microphone|notallowed/i.test(msg)) return "Microphone is blocked. Allow microphone access in your browser's address bar, then try again.";
   return msg;
 }

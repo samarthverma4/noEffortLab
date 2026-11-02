@@ -98,7 +98,8 @@ export async function connectStore() {
 type MongoDoc = { _id: string; workspace: string; data: Doc; updatedAt: Date };
 const coll = (c: Collection) => mongoose.connection.collection<MongoDoc>(`nel_${c}`);
 
-const DATA_DIR = path.join(process.cwd(), ".data");
+// Vercel functions can only write to /tmp (per instance, wiped on cold start): set MONGODB_URI there.
+const DATA_DIR = process.env.VERCEL ? "/tmp/.data" : path.join(process.cwd(), ".data");
 async function readFile(col: Collection): Promise<Record<string, Doc>> {
   try {
     return JSON.parse(await fs.readFile(path.join(DATA_DIR, `${col}.json`), "utf8"));

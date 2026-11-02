@@ -81,7 +81,7 @@ Tests: `npm test` (config compiler, disclosure, multilingual setup, tool auth, e
 
 ## Deploy
 
-One service: `npm run build`, then `node server/dist/index.js` serves the API and the React build on `$PORT`. `render.yaml` and a `Dockerfile` are included. Use MongoDB Atlas (free tier) for `MONGODB_URI`, and set `APP_URL` to the deployed URL; the server registers the ElevenLabs post-call webhook on start.
+One service: `npm run build`, then `node server/dist/index.js` serves the API and the React build on `$PORT`. `render.yaml` and `docker/Dockerfile` (build with `docker build -f docker/Dockerfile .`) are included; `vercel.json` deploys it on Vercel. Use MongoDB Atlas (free tier) for `MONGODB_URI`, and set `APP_URL` to the deployed URL; the server registers the ElevenLabs post-call webhook on start.
 
 **Phone:** connect a Twilio number, or an Exotel number for India (+91), in Share & phone. Without a number, "Simulate a phone call" runs the same agent with phone settings, and calls are logged as phone tests.
 

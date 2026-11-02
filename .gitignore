@@ -9,3 +9,6 @@ dist/
 
 client/dist/
 server/.data/
+.vercel
+.vercel-deploy.log
+deploy-vercel.sh

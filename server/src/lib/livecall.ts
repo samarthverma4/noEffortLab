@@ -70,12 +70,30 @@ export function callPrompt(c: AgentConfig, vars: Record<string, string>) {
     `\n\n# Speaking\nYour reply is read aloud exactly as you write it. Write only the words to say: no lists, symbols, emoji or stage directions. Write each Indian language in its own script. ` +
     `Your voice is ${voiceGender(c)}: in languages where verbs show it, speak of yourself in the ${voiceGender(c) === "male" ? "masculine (कर सकता हूँ)" : "feminine (कर सकती हूँ)"}.\n` +
     `You have no way to look things up during the call except your tools. Unless you are using one, never say you are checking or will check something now: say you do not have that detail and the team will confirm on a call back. ` +
-    `Do not ask which language the caller prefers; answer in the one they use.`
+    `Do not ask which language the caller prefers; answer in the one they use. ` +
+    `You do not know the caller's gender: in Hindi use neutral requests such as "बता दीजिए", not "बताएँगी" or "बताएँगे".\n\n` +
+    // Last, because the owner's own goals and steps often say "transfer the call".
+    `# When the caller asks for the owner or another person\nThis call cannot be passed to anyone, whatever the goals and steps above say. Say at once that you cannot connect them on this call, then ask for their name and number so the team can call back. ` +
+    `If they insist, say the same again kindly. Never say you will try, arrange it now, or let them talk to that person during this call.`
   );
 }
 
 const speakerFor = (c: AgentConfig) => c.voice.sarvam ?? pickBulbul("", c.languages).sarvam;
 const voiceGender = (c: AgentConfig) => SARVAM_VOICES.find((v) => v.id === speakerFor(c))?.gender;
+
+// The agent's "I" in Hindi, in the gender of its voice. Designs tend to come with a masculine welcome
+// line, and the model then copies its own first words for the whole call, whatever it is told.
+// Only first-person forms change: "-ता हूँ", "-ऊँगा", and "मैं ... नहीं कर सकता".
+export function asVoice(text: string, gender = "female") {
+  const [from, to] = gender === "male" ? ["ी", "ा"] : ["ा", "ी"];
+  const [a, b] = gender === "male" ? ["i", "a"] : ["a", "i"];
+  return text
+    .replace(new RegExp(`(त|रह)${from}(?=\\s+(हूँ|हूं))`, "g"), `$1${to}`)
+    .replace(new RegExp(`([ूऊ][ँं]ग)${from}(?![\\u0900-\\u0963])`, "g"), `$1${to}`)
+    .replace(new RegExp(`(मैं[^।?!.]*नहीं[^।?!.]*(?:सकत|पात))${from}(?=\\s*(?:[।?!.,]|$))`, "g"), `$1${to}`)
+    .replace(new RegExp(`\\b(\\w+t|rah)${a}(?= (hoon|hun|hu)\\b)`, "gi"), `$1${b}`)
+    .replace(new RegExp(`\\b(\\w*(?:u|oo)ng)${a}\\b`, "gi"), `$1${b}`);
+}
 
 const END_CALL: TalkTool = { type: "function", function: { name: "end_call", description: "Hang up, once the caller's need is met and they say goodbye.", parameters: { type: "object", properties: {} } } };
 
@@ -146,7 +164,7 @@ export async function* takeTurn(callId: string, audio?: Blob): AsyncGenerator<Li
 
   if (!audio) {
     if (call.transcript.length) return yield { type: "done", ended: false };
-    const text = sayable(welcome(rec.config));
+    const text = asVoice(sayable(welcome(rec.config)), voiceGender(rec.config));
     call.messages.push({ role: "assistant", content: text });
     await say(text);
     yield { type: "reply", text };
@@ -178,13 +196,13 @@ export async function* takeTurn(callId: string, audio?: Blob): AsyncGenerator<Li
     const m = await sarvamTalk([system, ...call.messages], ended || round === 3 ? undefined : tools);
     const uses = m.tool_calls ?? [];
     if (!uses.length) {
-      text = sayable(m.content ?? "");
+      text = asVoice(sayable(m.content ?? ""), voiceGender(rec.config));
       call.messages.push({ role: "assistant", content: text });
       break;
     }
     ended ||= uses.some((u) => u.function.name === "end_call");
     // Words sent along with an action are a guess at its result, so they are dropped, except a goodbye.
-    if (ended) text = sayable(m.content ?? "");
+    if (ended) text = asVoice(sayable(m.content ?? ""), voiceGender(rec.config));
     call.messages.push({ role: "assistant", content: text || null, tool_calls: uses });
     for (const u of uses) {
       const { name } = u.function;

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { draftToConfig, type LlmDraft } from "../src/lib/builder.js";
 import { env } from "../src/lib/env.js";
-import { callPrompt, finishCall, sayable, spokenLanguage, startCall, takeTurn, type LiveEvent } from "../src/lib/livecall.js";
+import { asVoice, callPrompt, finishCall, sayable, spokenLanguage, startCall, takeTurn, type LiveEvent } from "../src/lib/livecall.js";
 import { pickVoice } from "../src/lib/sarvam.js";
 import { newAgentRecord, pushToEleven } from "../src/lib/server.js";
 import { get, list, put, type BookingRecord, type CallRecord } from "../src/lib/store.js";
@@ -178,4 +178,33 @@ test("the agent speaks of itself in the gender of its voice, and never pretends 
   assert.match(callPrompt(male, vars), /masculine/);
   assert.match(callPrompt({ ...male, voice: { ...male.voice, sarvam: "aparna_hi_customer" } }, vars), /feminine/);
   assert.match(callPrompt(male, vars), /never say you are checking/);
+});
+
+test("Hindi 'I' forms follow the voice, and nobody else's do", () => {
+  const f = (t: string) => asVoice(t, "female");
+  assert.equal(f("मैं मदद कर सकता हूँ।"), "मैं मदद कर सकती हूँ।");
+  assert.equal(f("मैं लिख लेता हूं, फिर बताऊँगा।"), "मैं लिख लेती हूं, फिर बताऊँगी।");
+  assert.equal(f("मैं देख रहा हूँ"), "मैं देख रही हूँ");
+  assert.equal(f("मैं owner से connect नहीं कर सकता।"), "मैं owner से connect नहीं कर सकती।");
+  assert.equal(f("Main madad kar sakta hoon, main bataunga."), "Main madad kar sakti hoon, main bataungi.");
+  assert.equal(asVoice("मैं मदद कर सकती हूँ, बताऊँगी।", "male"), "मैं मदद कर सकता हूँ, बताऊँगा।");
+  for (const t of ["दुकानदार आपको बता सकता है।", "पैकेट कितने का आता है?", "क्या वह नहीं आ सकता?", "The data hoop is fine."]) assert.equal(f(t), t);
+});
+
+test("a masculine welcome line is spoken and remembered in the voice's gender", async () => {
+  const { spoken, chats } = sarvam("नमस्ते", { content: "मैं बता सकता हूँ।" });
+  const rec = await agent({ welcomeMessage: "नमस्ते, मैं AI assistant हूँ। मैं मदद कर सकता हूँ।", voiceStyle: { ...draft.voiceStyle, gender: "female" } });
+  const { callId } = await startCall(rec, null, "test");
+  await drain(takeTurn(callId));
+  const ev = await drain(takeTurn(callId, clip()));
+  assert.match(spoken[0].text, /कर सकती हूँ/);
+  assert.match(chats[0].messages[1].content!, /कर सकती हूँ/);
+  assert.deepEqual(texts(ev, "reply"), ["मैं बता सकती हूँ।"]);
+});
+
+test("the last word on asking for a person is that this call cannot be passed on", async () => {
+  const p = callPrompt((await agent()).config, { caller_name: "", last_call_summary: "" });
+  const last = p.slice(p.lastIndexOf("# "));
+  assert.match(last, /Never say you will try/);
+  assert.match(p, /do not know the caller's gender/);
 });

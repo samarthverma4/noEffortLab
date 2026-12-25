@@ -20,9 +20,13 @@ const MODELS = [
   ["eleven_multilingual_v2", "Steady multilingual", "Multilingual v2: very consistent across languages."],
 ] as const;
 
+const LANG: Record<string, string> = { en: "English", hi: "Hindi", enhi: "Hindi and English", ta: "Tamil", te: "Telugu", bn: "Bengali", mr: "Marathi", gu: "Gujarati", kn: "Kannada", pa: "Punjabi" };
+
 // Browse and filter voices, hear the agent's own welcome line in each before choosing.
 export function VoicePicker({ draft, set }: FormProps) {
-  const [library, setLibrary] = useState(true);
+  const [source, setSource] = useState(draft.voice.sarvam ? "sarvam" : "library");
+  const library = source === "library";
+  const sarvam = source === "sarvam";
   const [useCase, setUseCase] = useState("conversational");
   const [gender, setGender] = useState("");
   const [accent, setAccent] = useState("indian");
@@ -36,9 +40,9 @@ export function VoicePicker({ draft, set }: FormProps) {
   useEffect(() => {
     setVoices(null);
     setErr(null);
-    const q = new URLSearchParams({ library: library ? "1" : "0", useCase: library ? useCase : "", gender, accent: library ? accent : "", language: library ? draft.languages[0] : "" });
+    const q = sarvam ? new URLSearchParams({ source, gender, language: draft.languages.join(",") }) : new URLSearchParams({ library: library ? "1" : "0", useCase: library ? useCase : "", gender, accent: library ? accent : "", language: library ? draft.languages[0] : "" });
     api<VoiceOption[]>(`/voices?${q}`).then(setVoices).catch((e) => setErr(e.message));
-  }, [library, useCase, gender, accent, draft.languages]);
+  }, [source, library, sarvam, useCase, gender, accent, draft.languages]);
 
   useEffect(() => () => audio.current?.pause(), []);
 
@@ -46,11 +50,12 @@ export function VoicePicker({ draft, set }: FormProps) {
     audio.current?.pause();
     if (playing === v.id) return setPlaying(null);
     setPlaying(v.id);
+    setErr(null);
     try {
-      // Library voices have a sample; own voices speak the actual welcome line through TTS.
+      // Library voices have a sample; own and Bulbul voices speak the actual welcome line through TTS.
       let src = v.source === "library" && v.previewUrl ? v.previewUrl : "";
       if (!src) {
-        const r = await fetch("/api/voices/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ voiceId: v.id, text: draft.welcomeMessage, model: draft.voice.model }) });
+        const r = await fetch("/api/voices/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ voiceId: v.id, model: draft.voice.model, speed: draft.voice.speed, ...(sarvam ? bulbulLine(v) : { text: draft.welcomeMessage }) }) });
         if (!r.ok) throw new Error((await r.json().catch(() => ({})))?.error ?? "Preview failed");
         src = URL.createObjectURL(await r.blob());
       }
@@ -63,7 +68,14 @@ export function VoicePicker({ draft, set }: FormProps) {
     }
   };
 
+  // A Bulbul voice reads the welcome line of its own language.
+  const bulbulLine = (v: VoiceOption) => {
+    const language = v.language !== "enhi" ? v.language : draft.languages.find((l) => l === "en" || l === "hi")!;
+    return { language, text: language === draft.languages[0] ? draft.welcomeMessage : draft.welcomeTranslations[language] || draft.welcomeMessage };
+  };
+
   const choose = async (v: VoiceOption) => {
+    if (v.source === "sarvam") return set("voice", { ...draft.voice, sarvam: v.id });
     let id = v.id;
     if (v.source === "library") {
       setAdopting(v.id);
@@ -119,9 +131,10 @@ export function VoicePicker({ draft, set }: FormProps) {
       <fieldset>
         <legend className="label mb-2">Find a voice</legend>
         <div className="flex flex-wrap gap-2">
-          <select className="field !w-auto" aria-label="Voice source" value={library ? "1" : "0"} onChange={(e) => setLibrary(e.target.value === "1")}>
-            <option value="1">ElevenLabs voice library</option>
-            <option value="0">My voices</option>
+          <select className="field !w-auto" aria-label="Voice source" value={source} onChange={(e) => setSource(e.target.value)}>
+            <option value="sarvam">Sarvam Bulbul voices</option>
+            <option value="library">ElevenLabs voice library</option>
+            <option value="mine">My voices</option>
           </select>
           {library && (
             <select className="field !w-auto" aria-label="Use case" value={useCase} onChange={(e) => setUseCase(e.target.value)}>
@@ -148,16 +161,17 @@ export function VoicePicker({ draft, set }: FormProps) {
         </div>
       </fieldset>
 
+      {sarvam && <p className="text-sm text-muted">You can hear and choose a Bulbul voice here. Calls still use {draft.voice.name || "the current voice"} for now.</p>}
       {err && (
         <p role="alert" className="text-sm text-bad">
           {err}
         </p>
       )}
       {!voices && !err && <p className="text-muted">Finding voices…</p>}
-      {voices?.length === 0 && <p className="text-muted">No voices match. Try “Any accent”.</p>}
+      {voices?.length === 0 && <p className="text-muted">{sarvam ? "No Bulbul voice here for this agent's languages." : "No voices match. Try “Any accent”."}</p>}
       <ul className="grid gap-2 sm:grid-cols-2">
         {voices?.map((v) => {
-          const current = draft.voice.id === v.id || draft.voice.name === v.name;
+          const current = sarvam ? draft.voice.sarvam === v.id : draft.voice.id === v.id || draft.voice.name === v.name;
           return (
             <li key={v.id} className={`flex items-center gap-3 rounded-xl border p-3 ${current ? "border-fg bg-subtle" : "border-line"}`}>
               <button className="grid size-10 shrink-0 place-items-center rounded-full bg-fg text-white" aria-label={`Play ${v.name}`} onClick={() => preview(v)}>
@@ -165,7 +179,7 @@ export function VoicePicker({ draft, set }: FormProps) {
               </button>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{v.name}</p>
-                <p className="truncate text-sm capitalize text-muted">{[v.gender, v.age?.replace("_", " "), v.accent, v.description].filter(Boolean).join(" · ")}</p>
+                <p className="truncate text-sm capitalize text-muted">{[v.gender, v.age?.replace("_", " "), v.accent, sarvam && LANG[v.language], v.description].filter(Boolean).join(" · ")}</p>
               </div>
               {current ? (
                 <Check className="size-5 text-ok" aria-label="Chosen" />

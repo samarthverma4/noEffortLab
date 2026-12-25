@@ -79,6 +79,7 @@ export const AgentConfig = z.object({
     model: z.enum(["eleven_flash_v2_5", "eleven_v4_turbo", "eleven_v4", "eleven_multilingual_v2"]).default("eleven_flash_v2_5"),
     expressive: z.boolean().default(false),
     speed: z.number().min(0.7).max(1.2).default(1),
+    sarvam: z.string().optional(), // Bulbul speaker; calls still use the ElevenLabs voice above
   }),
   tools: z.array(AgentTool).default([]),
   knowledge: z.array(KnowledgeDoc).default([]),

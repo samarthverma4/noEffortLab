@@ -2,7 +2,7 @@ import { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
 import { nanoid } from "nanoid";
-import { applyEdit, draftFromBrief, draftToConfig, hasBuilder, LlmDraftSchema, PHOTO_TYPES, readPhoto } from "../lib/builder.js";
+import { applyEdit, canReadPhotos, draftFromBrief, draftToConfig, hasBuilder, LlmDraftSchema, PHOTO_TYPES, readPhoto } from "../lib/builder.js";
 import { eleven, listConversations, recommendVoice, sessionCredentials } from "../lib/eleven.js";
 import { ingestConversation } from "../lib/ingest.js";
 import { sessionVars } from "../lib/memory.js";
@@ -30,7 +30,7 @@ agents.get("/", h(async (_req, res) => {
 agents.post("/draft", h(async (req, res) => {
   const parsed = z.object({ brief: z.string().min(10).max(BRIEF_MAX) }).safeParse(req.body);
   if (!parsed.success) throw bad(`Describe your agent in 10 to ${BRIEF_MAX} characters.`);
-  if (!hasBuilder()) throw bad("No builder model is configured: set the Azure OpenAI or Anthropic variables in .env.", 500);
+  if (!hasBuilder()) throw bad("No builder model is configured: set the Sarvam, Azure OpenAI or Anthropic variables in .env.", 500);
   res.json(await draftFromBrief(parsed.data.brief));
 }));
 
@@ -39,7 +39,7 @@ agents.post("/", h(async (req, res) => {
   const parsed = z.object({ brief: z.string().min(10).max(BRIEF_MAX), draft: LlmDraftSchema.optional() }).safeParse(req.body);
   if (!parsed.success) throw bad(`Describe your agent in 10 to ${BRIEF_MAX} characters.`);
   if (!env.hasEleven) throw bad("ELEVENLABS_API_KEY is not set on the server.", 500);
-  if (!parsed.data.draft && !hasBuilder()) throw bad("No builder model is configured: set the Azure OpenAI or Anthropic variables in .env.", 500);
+  if (!parsed.data.draft && !hasBuilder()) throw bad("No builder model is configured: set the Sarvam, Azure OpenAI or Anthropic variables in .env.", 500);
   const draft = parsed.data.draft ?? (await draftFromBrief(parsed.data.brief));
   if (!draft.languages.length) draft.languages = ["en"];
   if (!draft.goals.filter(Boolean).length) throw bad("Add at least one thing the agent should do.");
@@ -89,7 +89,7 @@ agents.delete("/:id", h(async (req, res) => {
 agents.post("/:id/simcall", h(async (req, res) => {
   const rec = await loadAgent(res, req.params.id);
   if (!rec.elevenAgentId) throw bad(rec.syncError ? `Agent is not live yet: ${rec.syncError}` : "Agent is not live yet", 409);
-  if (!hasBuilder()) throw bad("Test calls need the builder model: set the Azure OpenAI or Anthropic variables in .env.", 500);
+  if (!hasBuilder()) throw bad("Test calls need the builder model: set the Sarvam, Azure OpenAI or Anthropic variables in .env.", 500);
   res.json({ id: startSim(rec).id });
 }));
 
@@ -147,7 +147,7 @@ agents.post("/:id/knowledge", upload.single("file"), h(async (req, res) => {
   const kb = eleven().conversationalAi.knowledgeBase.documents;
   let doc: { id: string; name: string; type: "file" | "url" | "text" };
   if (req.file && (PHOTO_TYPES as readonly string[]).includes(req.file.mimetype)) {
-    if (!hasBuilder()) throw bad("Reading photos needs the builder model. Upload a PDF or text file instead.");
+    if (!canReadPhotos()) throw bad("Photos can't be read with the current builder model. Upload a PDF or text file instead.");
     const name = req.file.originalname.slice(0, 80);
     const text = await readPhoto(req.file.buffer, req.file.mimetype as (typeof PHOTO_TYPES)[number]);
     if (!text) throw bad(`Couldn't read any prices, timings or other details in ${name}. Try a sharper photo.`);
@@ -194,7 +194,7 @@ const jobs = new Map<string, { done: number; total: number; error?: string; runn
 
 agents.post("/:id/stress", h(async (req, res) => {
   const rec = await loadAgent(res, req.params.id);
-  if (!hasBuilder()) throw bad("No builder model is configured: set the Azure OpenAI or Anthropic variables in .env.", 500);
+  if (!hasBuilder()) throw bad("No builder model is configured: set the Sarvam, Azure OpenAI or Anthropic variables in .env.", 500);
   if (jobs.get(rec.id)?.running) return res.json(jobs.get(rec.id));
   const job = { done: 0, total: Number(req.body?.count ?? 6), running: true } as { done: number; total: number; error?: string; running: boolean };
   jobs.set(rec.id, job);

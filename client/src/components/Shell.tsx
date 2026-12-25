@@ -75,7 +75,7 @@ export function Shell() {
     setCollapsed(false);
     setSearching(true);
   };
-  const missing = status && [!status.elevenlabs && "ElevenLabs", !status.claude && "builder model (Azure OpenAI or Anthropic)"].filter(Boolean);
+  const missing = status && [!status.elevenlabs && "ElevenLabs", !status.claude && "builder model (Sarvam, Azure OpenAI or Anthropic)"].filter(Boolean);
 
   return (
     <div className="min-h-dvh bg-paper">

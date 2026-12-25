@@ -13,6 +13,7 @@ export const env = {
   calcomKey: process.env.CALCOM_API_KEY || "",
   calcomEventTypeId: process.env.CALCOM_EVENT_TYPE_ID || "",
   slackWebhook: process.env.SLACK_WEBHOOK_URL || "",
+  sarvamKey: process.env.SARVAM_API_KEY || "",
   hasEleven: Boolean(process.env.ELEVENLABS_API_KEY),
 };
 

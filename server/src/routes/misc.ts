@@ -1,7 +1,8 @@
 import { Router } from "express";
 import multer from "multer";
 import { architectAgentId } from "../lib/architect.js";
-import { eleven, errText, sessionCredentials, transcribe } from "../lib/eleven.js";
+import { eleven, errText, sessionCredentials } from "../lib/eleven.js";
+import { transcribe } from "../lib/sarvam.js";
 import { builderModel, builderProvider, hasBuilder } from "../lib/builder.js";
 import { env, isPublicUrl } from "../lib/env.js";
 import { sessionVars } from "../lib/memory.js";
@@ -25,7 +26,7 @@ misc.get("/status", (_req, res) => {
   });
 });
 
-// Scribe: the "speak your brief" fallback when the Architect voice interview is unavailable.
+// Saaras: the "speak your brief" fallback when the Architect voice interview is unavailable.
 misc.post("/stt", upload.single("audio"), h(async (req, res) => {
   if (!req.file || req.file.size < 1000) throw bad("No audio received. Check your microphone.");
   const f = new File([new Uint8Array(req.file.buffer)], req.file.originalname || "audio.webm", { type: req.file.mimetype });

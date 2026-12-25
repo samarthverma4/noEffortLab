@@ -101,7 +101,7 @@ export type VoiceOption = {
   description: string;
   language: string;
   previewUrl: string;
-  source: "mine" | "library";
+  source: "mine" | "library" | "sarvam";
   publicOwnerId?: string;
 };
 

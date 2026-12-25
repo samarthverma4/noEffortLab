@@ -7,13 +7,15 @@ import { nanoid } from "nanoid";
 import { AgentConfig, PACKS, TONES, USE_CASES } from "./schema.js";
 import { BASE_RULES, getPack } from "./packs.js";
 import { LANGUAGES, langName } from "./languages.js";
+import { env } from "./env.js";
+import { SARVAM_CHAT, sarvamChat } from "./sarvam.js";
 import type { TranscriptTurn } from "./store.js";
 
 // The "builder brain": it never talks to callers (ElevenAgents does that). It turns briefs
 // into configs, applies plain-language edits, invents test callers, judges them, and
-// summarises calls. Provider: Azure OpenAI (BUILDER_LLM=azure) or Anthropic Claude.
+// summarises calls. Provider (BUILDER_LLM): Azure OpenAI, Anthropic Claude or Sarvam 105B.
 
-type Provider = "azure" | "anthropic";
+type Provider = "azure" | "anthropic" | "sarvam";
 type Effort = "low" | "medium" | "high";
 type Turn = { role: "user" | "assistant"; content: string };
 
@@ -24,11 +26,16 @@ export function builderProvider(): Provider | null {
   const want = process.env.BUILDER_LLM;
   if (want === "azure" && hasAzure()) return "azure";
   if (want === "anthropic" && hasAnthropic()) return "anthropic";
-  return hasAzure() ? "azure" : hasAnthropic() ? "anthropic" : null;
+  if (want === "sarvam" && env.sarvamKey) return "sarvam";
+  return hasAzure() ? "azure" : hasAnthropic() ? "anthropic" : env.sarvamKey ? "sarvam" : null;
 }
 export const hasBuilder = () => builderProvider() !== null;
-export const builderModel = () =>
-  builderProvider() === "azure" ? process.env.AZURE_OPENAI_DEPLOYMENT! : builderProvider() === "anthropic" ? CLAUDE_MODEL : null;
+// Sarvam 105B takes text only.
+export const canReadPhotos = () => hasBuilder() && builderProvider() !== "sarvam";
+export const builderModel = () => {
+  const p = builderProvider();
+  return p === "azure" ? process.env.AZURE_OPENAI_DEPLOYMENT! : p === "anthropic" ? CLAUDE_MODEL : p === "sarvam" ? SARVAM_CHAT : null;
+};
 
 const CLAUDE_MODEL = "claude-sonnet-5-5";
 let claudeClient: Anthropic | null = null;
@@ -53,6 +60,10 @@ async function structured<T extends z.ZodType>(schema: T, system: string, user: 
     });
     if (!res.output_parsed) throw new Error(`Model returned no structured output (status: ${res.status})`);
     return res.output_parsed as z.infer<T>;
+  }
+  if (builderProvider() === "sarvam") {
+    const text = await sarvamChat([{ role: "system", content: system }, { role: "user", content: user }], zodTextFormat(schema, "result").schema);
+    return schema.parse(JSON.parse(text));
   }
   const res = await anthropic().beta.messages.parse({
     model: CLAUDE_MODEL,
@@ -101,6 +112,7 @@ async function say(system: string, history: Turn[]): Promise<string> {
     const r = await azure().responses.create({ model: process.env.AZURE_OPENAI_DEPLOYMENT!, instructions: system, input: history, reasoning: { effort: "low" } });
     return r.output_text.trim();
   }
+  if (builderProvider() === "sarvam") return sarvamChat([{ role: "system", content: system }, ...history]);
   const r = await anthropic().messages.create({ model: CLAUDE_MODEL, max_tokens: 400, output_config: { effort: "low" }, system, messages: history });
   return r.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
 }
@@ -188,7 +200,7 @@ export function draftToConfig(d: LlmDraft, voice: { id: string; name: string }, 
     handOff: { enabled: d.tools.includes("transfer_to_human") || d.handOffConditions.length > 0, phone: prev?.handOff.phone ?? "", conditions: d.handOffConditions },
     languages: d.languages.length ? d.languages : ["en"],
     hinglish: d.hinglish,
-    voice: { id: voice.id, name: voice.name, model, expressive: d.expressive, speed: prev?.voice.speed ?? (pack.id === "civic" ? 0.9 : 1) },
+    voice: { id: voice.id, name: voice.name, model, expressive: d.expressive, speed: prev?.voice.speed ?? (pack.id === "civic" ? 0.9 : 1), sarvam: prev?.voice.sarvam },
     tools,
     knowledge: prev?.knowledge ?? [],
     successCriteria: d.successCriteria,

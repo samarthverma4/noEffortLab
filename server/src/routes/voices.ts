@@ -1,24 +1,27 @@
 import { Router } from "express";
 import multer from "multer";
 import { nanoid } from "nanoid";
-import { adoptVoice, eleven, searchVoices, transcribe, ttsPreview } from "../lib/eleven.js";
+import { adoptVoice, eleven, searchVoices, ttsPreview } from "../lib/eleven.js";
+import { bulbul, isSarvamVoice, sarvamVoices, transcribe } from "../lib/sarvam.js";
 import { list, put, type ConsentRecord } from "../lib/store.js";
 import { bad, h, workspace } from "../lib/server.js";
 
 export const voices = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 6 } });
 
-// Browse voices: ?library=1 for the public voice library, plus gender / useCase / language / accent filters.
+// Browse voices: ?source=sarvam for Bulbul, ?library=1 for the public voice library, plus gender / useCase / language / accent filters.
 voices.get("/", h(async (req, res) => {
   const q = (k: string) => (typeof req.query[k] === "string" && req.query[k] ? (req.query[k] as string) : undefined);
+  if (q("source") === "sarvam") return res.json(sarvamVoices({ languages: (q("language") ?? "en").split(","), gender: q("gender") }));
   res.json(await searchVoices({ library: q("library") === "1", search: q("search"), gender: q("gender"), useCase: q("useCase"), language: q("language"), accent: q("accent"), age: q("age") }));
 }));
 
 // Streams a spoken preview of the agent's own welcome line in a candidate voice.
 voices.post("/preview", h(async (req, res) => {
-  const { voiceId, text, model } = req.body ?? {};
+  const { voiceId, text, model, language, speed } = req.body ?? {};
   if (!voiceId || !text) throw bad("voiceId and text are required");
-  const stream = await ttsPreview(voiceId, String(text).slice(0, 300), model);
+  const line = String(text).slice(0, 300);
+  const stream = isSarvamVoice(voiceId) ? (await bulbul(voiceId, line, String(language), Number(speed) || 1)).body! : await ttsPreview(voiceId, line, model);
   res.setHeader("content-type", "audio/mpeg");
   res.setHeader("cache-control", "no-store");
   for await (const chunk of stream as unknown as AsyncIterable<Uint8Array>) res.write(chunk);
@@ -76,7 +79,7 @@ voices.post(
     if (!samples.length) throw bad("Add at least one voice sample (30 seconds or more works best).");
 
     // The speaker must read the randomised sentence: proves a live, consenting person, not a scraped clip.
-    const heard = await transcribe(new File([new Uint8Array(consent.buffer)], "consent.webm", { type: consent.mimetype }));
+    const heard = await transcribe(new File([new Uint8Array(consent.buffer)], "consent.webm", { type: consent.mimetype }), "en");
     const score = similarity(sentence, heard.text);
     if (score < 0.7) throw bad(`The consent recording did not match the sentence (heard: "${heard.text.slice(0, 160)}"). Please read it again clearly.`);
 

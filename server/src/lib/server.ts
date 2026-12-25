@@ -6,6 +6,7 @@ import { errText, syncAgent } from "./eleven.js";
 import { env, usesSarvam } from "./env.js";
 import { langName } from "./languages.js";
 import { canSpeak } from "./sarvam.js";
+import { savedWelcomes } from "./welcome.js";
 
 export const WS_COOKIE = "ne_ws";
 
@@ -66,7 +67,7 @@ export const checkToolSecret = (req: Request) => req.get("x-noeffort-secret") ==
 // record (syncError) instead of failing the save, so the owner never loses an edit.
 export async function saveConfig(rec: AgentRecord, config: AgentConfig, note: string) {
   if (rec.locked) throw bad("This agent is locked. Unlock it from the ⋯ menu next to its name in the sidebar to make changes.", 423);
-  const parsed = AgentConfig.parse(config);
+  const parsed = await savedWelcomes(AgentConfig.parse(config), rec.config);
   rec.versions = [{ at: new Date().toISOString(), note, config: rec.config }, ...rec.versions].slice(0, 30);
   rec.config = parsed;
   rec.updatedAt = new Date().toISOString();

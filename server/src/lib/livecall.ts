@@ -3,7 +3,7 @@ import { runTool } from "./calltools.js";
 import { systemPrompt, webhookTools, welcome } from "./compile.js";
 import { saveCall } from "./ingest.js";
 import { sessionVars } from "./memory.js";
-import { bulbul, canSpeak, pickBulbul, saaras, SARVAM_VOICES, sarvamTalk, type TalkMessage, type TalkTool } from "./sarvam.js";
+import { bulbul, canSpeak, pickBulbul, saaras, SARVAM_VOICES, sarvamTalk, spokenLanguage, type TalkMessage, type TalkTool } from "./sarvam.js";
 import type { AgentConfig } from "./schema.js";
 import { get, list, put, remove, type AgentRecord, type CallRecord, type TranscriptTurn } from "./store.js";
 
@@ -111,24 +111,6 @@ function talkTools(rec: AgentRecord): TalkTool[] {
     }),
     END_CALL,
   ];
-}
-
-const SCRIPTS: [RegExp, string[]][] = [
-  [/[\u0900-\u097F]/g, ["hi", "mr"]],
-  [/[\u0980-\u09FF]/g, ["bn"]],
-  [/[\u0A00-\u0A7F]/g, ["pa"]],
-  [/[\u0A80-\u0AFF]/g, ["gu"]],
-  [/[\u0B80-\u0BFF]/g, ["ta"]],
-  [/[\u0C00-\u0C7F]/g, ["te"]],
-  [/[\u0C80-\u0CFF]/g, ["kn"]],
-  [/[\u0D00-\u0D7F]/g, ["ml"]],
-];
-
-// Any Indian script wins over Latin letters: Hindi replies are full of English words.
-export function spokenLanguage(text: string, languages: string[]): string {
-  const [n, codes] = SCRIPTS.map(([re, c]) => [text.match(re)?.length ?? 0, c] as const).reduce((a, b) => (b[0] > a[0] ? b : a));
-  if (n) return languages.find((l) => codes.includes(l)) ?? codes[0];
-  return languages.includes("en") ? "en" : languages.find(canSpeak) ?? "en";
 }
 
 export const sayable = (text: string) =>

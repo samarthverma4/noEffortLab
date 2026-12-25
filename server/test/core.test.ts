@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compile, systemPrompt, ttsModel } from "../src/lib/compile.js";
+import { compile, systemPrompt, ttsModel, welcome } from "../src/lib/compile.js";
 import { draftToConfig, type LlmDraft } from "../src/lib/builder.js";
 import { nextAllowedTime } from "../src/routes/agents.js";
 import { phoneConnectError } from "../src/routes/misc.js";
@@ -55,6 +55,11 @@ test("compiled agent always discloses it is an AI", () => {
 });
 
 const toolNames = (p: ReturnType<typeof compile>) => (p.conversationConfig.agent!.prompt!.tools as unknown as { name: string }[]).map((t) => t.name);
+
+test("an AI welcome in an Indian script is not given a second, English disclosure", () => {
+  for (const line of ["मैं एक एआई सहायक हूँ।", "मी एक एआय सहाय्यक आहे.", "আমি একজন এআই সহকারী।", "ਮੈਂ ਇੱਕ ਏ.ਆਈ. ਸਹਾਇਕ ਹਾਂ।", "நான் ஒரு AI உதவியாளர்."])
+    assert.equal(welcome({ ...draftToConfig(draft, voice), welcomeMessage: line }), line);
+});
 
 test("multilingual agents get language detection and presets", () => {
   const p = compile(draftToConfig(draft, voice), ctx);

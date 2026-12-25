@@ -2,11 +2,12 @@ import { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
 import { nanoid } from "nanoid";
-import { applyEdit, canReadPhotos, draftFromBrief, draftToConfig, hasBuilder, LlmDraftSchema, PHOTO_TYPES, readPhoto } from "../lib/builder.js";
+import { applyEdit, canReadPhotos, draftToConfig, hasBuilder, LlmDraftSchema, PHOTO_TYPES, readPhoto } from "../lib/builder.js";
 import { eleven, listConversations, sessionCredentials } from "../lib/eleven.js";
 import { ingestConversation } from "../lib/ingest.js";
 import { finishIdleCalls, startCall } from "../lib/livecall.js";
 import { pickVoice } from "../lib/sarvam.js";
+import { designAgent } from "../lib/welcome.js";
 import { sessionVars } from "../lib/memory.js";
 import { runStressTest } from "../lib/stress.js";
 import { getPack } from "../lib/packs.js";
@@ -33,7 +34,7 @@ agents.post("/draft", h(async (req, res) => {
   const parsed = z.object({ brief: z.string().min(10).max(BRIEF_MAX) }).safeParse(req.body);
   if (!parsed.success) throw bad(`Describe your agent in 10 to ${BRIEF_MAX} characters.`);
   if (!hasBuilder()) throw bad("No builder model is configured: set the Sarvam, Azure OpenAI or Anthropic variables in .env.", 500);
-  res.json(await draftFromBrief(parsed.data.brief));
+  res.json(await designAgent(parsed.data.brief));
 }));
 
 // Step 2: create the agent from the reviewed draft (or, for API callers, straight from a brief).
@@ -42,7 +43,7 @@ agents.post("/", h(async (req, res) => {
   if (!parsed.success) throw bad(`Describe your agent in 10 to ${BRIEF_MAX} characters.`);
   if (!usesSarvam() && !env.hasEleven) throw bad("Set the Sarvam key on the server to create agents.", 500);
   if (!parsed.data.draft && !hasBuilder()) throw bad("No builder model is configured: set the Sarvam, Azure OpenAI or Anthropic variables in .env.", 500);
-  const draft = parsed.data.draft ?? (await draftFromBrief(parsed.data.brief));
+  const draft = parsed.data.draft ?? (await designAgent(parsed.data.brief));
   if (!draft.languages.length) draft.languages = ["en"];
   if (!draft.goals.filter(Boolean).length) throw bad("Add at least one thing the agent should do.");
   const voice = await pickVoice(draft.voiceStyle, draft.languages);

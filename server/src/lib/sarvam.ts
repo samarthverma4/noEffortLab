@@ -1,7 +1,7 @@
 import { recommendVoice, transcribe as scribe, type VoiceOption } from "./eleven.js";
 import { env, usesSarvam } from "./env.js";
 
-// Sarvam APIs over plain HTTPS: Bulbul (text to speech), Saaras (speech to text) and the 105B chat model.
+// Sarvam APIs over plain HTTPS: Bulbul (text to speech), Saaras (speech to text), the 105B chat model and translation.
 
 const API = "https://api.sarvam.ai";
 
@@ -137,6 +137,50 @@ export async function saaras(file: Blob, language?: string) {
   form.append("language_code", (language && STT_LANGUAGES[language]) || "unknown");
   const r = (await (await call("/speech-to-text", form)).json()) as { transcript?: string; language_code?: string | null };
   return { text: r.transcript ?? "", language: r.language_code?.split("-")[0] ?? "" };
+}
+
+const SCRIPTS: [RegExp, string[]][] = [
+  [/[\u0900-\u097F]/g, ["hi", "mr"]],
+  [/[\u0980-\u09FF]/g, ["bn"]],
+  [/[\u0A00-\u0A7F]/g, ["pa"]],
+  [/[\u0A80-\u0AFF]/g, ["gu"]],
+  [/[\u0B80-\u0BFF]/g, ["ta"]],
+  [/[\u0C00-\u0C7F]/g, ["te"]],
+  [/[\u0C80-\u0CFF]/g, ["kn"]],
+  [/[\u0D00-\u0D7F]/g, ["ml"]],
+];
+
+// Any Indian script wins over Latin letters: Hindi replies are full of English words.
+export function spokenLanguage(text: string, languages: string[]): string {
+  const [n, codes] = SCRIPTS.map(([re, c]) => [text.match(re)?.length ?? 0, c] as const).reduce((a, b) => (b[0] > a[0] ? b : a));
+  if (n) return languages.find((l) => codes.includes(l)) ?? codes[0];
+  return languages.includes("en") ? "en" : languages.find(canSpeak) ?? "en";
+}
+
+// Whether text is written the way its language is; Latin letters count as English.
+export const inScript = (text: string, language: string) => {
+  const own = SCRIPTS.find(([, codes]) => codes.includes(language));
+  return own ? (text.match(own[0])?.length ?? 0) > 0 : !SCRIPTS.some(([re]) => text.match(re));
+};
+
+// 105B often writes Hindi in Latin letters, which would otherwise pass for English.
+export const isEnglish = (text: string) => inScript(text, "en") && !/\b(hoon|hun|hain?|mein|aap(ki|ka|ko|ke)?)\b/i.test(text);
+
+// Sarvam Translate and not Mayura, although Mayura sounds more casual: on real welcome lines it
+// turned "AI assistant" into "ChatGPT-powered" and dropped part of the business name.
+export async function translate(text: string, from: string, to: string, gender: string): Promise<string> {
+  // It reads Hindi in Latin letters correctly from either side, but refuses a language into itself.
+  const source = inScript(text, "en") ? (to === "en" ? "hi" : "en") : from;
+  const r = await call("/translate", {
+    input: text,
+    source_language_code: TTS_LANGUAGES[source],
+    target_language_code: TTS_LANGUAGES[to],
+    speaker_gender: gender === "male" ? "Male" : "Female",
+    model: "sarvam-translate:v1",
+  });
+  const { translated_text } = (await r.json()) as { translated_text?: string };
+  if (!translated_text?.trim()) throw new Error("Sarvam returned no translation.");
+  return translated_text.trim();
 }
 
 // Saaras when a Sarvam key is set. This endpoint takes up to 30 seconds of audio, so longer

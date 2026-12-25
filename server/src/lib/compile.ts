@@ -92,7 +92,8 @@ export function systemPrompt(c: AgentConfig, { languageTool = true } = {}): stri
 export function welcome(c: AgentConfig) {
   if (!c.aiDisclosure) return c.welcomeMessage;
   // Make sure disclosure is there without doubling it.
-  return /\b(AI|artificial|virtual assistant|एआई)\b/i.test(c.welcomeMessage)
+  // \b only knows Latin letters, so the Indian spellings of "AI" are matched without it.
+  return /\b(AI|artificial|virtual assistant)\b|एआ[ईय]|এআই|ਏ\.? ?ਆਈ/i.test(c.welcomeMessage)
     ? c.welcomeMessage
     : `${c.welcomeMessage} (I'm an AI assistant.)`;
 }

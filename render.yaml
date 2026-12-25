@@ -15,7 +15,7 @@ services:
       - key: SARVAM_API_KEY
         sync: false
       - key: BUILDER_LLM
-        value: azure
+        value: sarvam
       - key: AZURE_OPENAI_ENDPOINT
         sync: false
       - key: AZURE_OPENAI_API_KEY

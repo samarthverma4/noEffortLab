@@ -11,10 +11,11 @@ afterEach(() => {
   delete process.env.BUILDER_LLM;
 });
 
-function stub(reply: Response) {
+// Several replies are served in order; the last one repeats.
+function stub(...replies: Response[]) {
   env.sarvamKey = "test";
   const seen: { url: string; init: RequestInit }[] = [];
-  globalThis.fetch = (async (url: string, init: RequestInit) => (seen.push({ url, init }), reply)) as typeof fetch;
+  globalThis.fetch = (async (url: string, init: RequestInit) => (seen.push({ url, init }), replies[Math.min(seen.length, replies.length) - 1].clone())) as typeof fetch;
   return seen;
 }
 
@@ -50,7 +51,7 @@ test("Sarvam errors are readable", async () => {
 
 const draft = {
   name: "Asha", businessName: "", useCase: "appointments", pack: "healthcare", tone: "friendly", persona: "You are Asha.", goals: ["Book visits"], welcomeMessage: "Namaste",
-  welcomeTranslations: [], flow: [], guardrails: [], handOffConditions: [], languages: ["hi"], hinglish: true, voiceStyle: { gender: "female", age: "young", accent: "indian", description: "warm" },
+  welcomeTranslations: [], flow: ["greet", "book", "close"].map((id) => ({ id, title: id, instruction: id, next: [] })), guardrails: [], handOffConditions: [], languages: ["hi"], hinglish: true, voiceStyle: { gender: "female", age: "young", accent: "indian", description: "warm" },
   expressive: false, tools: [], successCriteria: [], dataFields: [], unspecified: [],
 };
 const answer = (content: string, finish_reason = "stop") => Response.json({ choices: [{ message: { content }, finish_reason }] });
@@ -72,4 +73,49 @@ test("A cut-off or off-schema answer from Sarvam is an error", async () => {
   await assert.rejects(draftFromBrief("A clinic in Pune"), /ran out of room/);
   stub(answer('{"name":"Asha"}'));
   await assert.rejects(draftFromBrief("A clinic in Pune"));
+});
+
+const thin = { ...draft, goals: ["Transfer calls to the shop owner if needed"], flow: draft.flow.slice(0, 1) };
+const sent = (r: { init: RequestInit }) => JSON.parse(String(r.init.body)).messages.at(-1).content as string;
+
+test("A complete design is not asked for twice", async () => {
+  process.env.BUILDER_LLM = "sarvam";
+  const seen = stub(answer(JSON.stringify(draft)));
+  await draftFromBrief("A clinic in Pune");
+  assert.equal(seen.length, 1);
+});
+
+test("A thin design goes back once with its problems named", async () => {
+  process.env.BUILDER_LLM = "sarvam";
+  const seen = stub(answer(JSON.stringify(thin)), answer(JSON.stringify(draft)));
+  assert.deepEqual(await draftFromBrief("A grocery store"), draft);
+  assert.equal(seen.length, 2);
+  assert.match(sent(seen[1]), /A grocery store/);
+  assert.match(sent(seen[1]), /conversation steps/);
+  assert.match(sent(seen[1]), /handOffConditions/);
+});
+
+test("A hand-off in the brief that the design dropped is caught", async () => {
+  process.env.BUILDER_LLM = "sarvam";
+  const fixed = { ...draft, handOffConditions: ["The caller asks for the owner"] };
+  const seen = stub(answer(JSON.stringify(draft)), answer(JSON.stringify(fixed)));
+  assert.deepEqual(await draftFromBrief("A store. If needed, it transfers the call to the shop owner."), fixed);
+  assert.equal(seen.length, 2);
+});
+
+test("A second design that is still thin, or fails, never loses the owner's draft", async () => {
+  process.env.BUILDER_LLM = "sarvam";
+  const seen = stub(answer(JSON.stringify(thin)));
+  assert.deepEqual(await draftFromBrief("A grocery store"), thin);
+  assert.equal(seen.length, 2);
+  stub(answer(JSON.stringify(thin)), answer('{"name":', "length"));
+  assert.deepEqual(await draftFromBrief("A grocery store"), thin);
+});
+
+test("Sarvam is shown the field guidance, which it does not read from the schema", async () => {
+  process.env.BUILDER_LLM = "sarvam";
+  const seen = stub(answer(JSON.stringify(draft)));
+  await draftFromBrief("A clinic in Pune");
+  const system = JSON.parse(String(seen[0].init.body)).messages[0].content as string;
+  assert.match(system, /3-7 conversation steps/);
 });

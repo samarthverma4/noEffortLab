@@ -97,6 +97,36 @@ test("system prompt includes guardrails and disabled rules are dropped", () => {
   assert.match(prompt, /# Guardrails/);
 });
 
+test("an agent without documents is told never to state facts it was not given", () => {
+  const prompt = systemPrompt({ ...draftToConfig({ ...draft, pack: "general" }, voice), knowledge: [] });
+  assert.match(prompt, /Never state a price, stock level, brand/);
+  assert.match(prompt, /the team will confirm/);
+  assert.ok(!prompt.includes("knowledge base"), "does not point at documents it does not have");
+});
+
+test("an agent with documents answers from them, whatever the business", () => {
+  const c = { ...draftToConfig({ ...draft, pack: "general" }, voice), knowledge: [{ id: "k1", name: "Prices", type: "text" as const }] };
+  const prompt = systemPrompt(c);
+  assert.match(prompt, /knowledge base/);
+  assert.match(prompt, /Never state a price, stock level, brand/);
+  assert.ok(!prompt.includes("the clinic will confirm"));
+});
+
+test("an agent that cannot transfer is told so, with hand-off on or off", () => {
+  const c = draftToConfig(draft, voice);
+  for (const handOff of [
+    { enabled: false, phone: "", conditions: [] },
+    { enabled: false, phone: "+919876543210", conditions: [] },
+    { enabled: true, phone: "", conditions: ["Patient is in pain"] },
+  ]) {
+    const prompt = systemPrompt({ ...c, tools: [], handOff });
+    assert.match(prompt, /You cannot transfer calls/);
+    assert.match(prompt, /name and number/);
+  }
+  const live = systemPrompt({ ...c, handOff: { enabled: true, phone: "+919876543210", conditions: ["Patient is in pain"] } });
+  assert.ok(!live.includes("You cannot transfer calls"));
+});
+
 test("outbound calls respect the pack's IST calling window", () => {
   // 03:00 IST = 21:30 UTC previous day
   const night = new Date("2026-10-30T21:30:00Z");

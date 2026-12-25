@@ -49,27 +49,32 @@ export function systemPrompt(c: AgentConfig): string {
       (c.languages.some((l) => l !== "en") ? `In Indian languages use simple, everyday words a caller would use at home; keep English only for words people normally say in English (appointment, doctor, OK). ` : "") +
       `If a caller speaks a language you do not support, apologise briefly in English and offer a human callback.`,
   );
-  if (c.knowledge.length)
-    sections.push(`# Knowledge\nAnswer facts (prices, timings, menus, policies) only from your knowledge base, and quote prices exactly as written there. Never estimate or round a price. If it is not there, say the clinic will confirm and offer a callback.`);
-  if (tools.length || c.handOff.enabled) {
-    const lines: string[] = [];
-    for (const t of tools) {
-      if (t.kind === "calcom_booking")
-        lines.push("- `check_availability`: before offering times, check free slots for the date the caller wants.\n- `book_appointment`: once the caller confirms a slot and gives their name and phone, book it, then read the confirmation back.");
-      if (t.kind === "slack_notify") lines.push("- `notify_owner`: send the owner a short note when something needs their attention (complaint, urgent request, VIP).");
-      if (t.kind === "webhook" && t.name) lines.push(`- \`${t.name}\`: ${t.description ?? ""}`);
-    }
-    if (c.handOff.enabled && c.handOff.phone)
-      lines.push(
-        `- \`transfer_to_number\`: transfer to a human when: ${c.handOff.conditions.join("; ")}; or when you are not confident you can help. Tell the caller you are connecting them first.`,
-      );
-    else if (c.handOff.enabled)
-      lines.push(
-        `- No live transfer is available. When ${c.handOff.conditions.join("; ") || "the caller asks for a human"}, do not say you are transferring: take their name and number, promise a call back from the team as soon as possible${tools.some((t) => t.kind === "slack_notify") ? ", and alert the owner with `notify_owner` (urgency high)" : ""}.`,
-      );
-    lines.push("- `end_call`: when the caller's need is met and they say goodbye.");
-    sections.push(`# Tools\n${lines.join("\n")}`);
+  // Always present: an agent with no documents used to get no such rule, and quoted made-up prices.
+  const sources = ["these instructions", ...(c.knowledge.length ? ["your knowledge base"] : []), ...(tools.length ? ["what your tools return"] : [])];
+  sections.push(
+    `# Facts\nThe only facts you have about this business are in ${sources.join(" and ")}. ` +
+      `Never state a price, stock level, brand, timing, address or policy that is not there, and never guess, estimate or round one. Quote prices exactly as written. ` +
+      `If the caller asks for something you do not have, say the team will confirm and offer a callback. ` +
+      `You can still note an order or request, but do not say the item is available or what it costs unless you have that fact.`,
+  );
+  const lines: string[] = [];
+  for (const t of tools) {
+    if (t.kind === "calcom_booking")
+      lines.push("- `check_availability`: before offering times, check free slots for the date the caller wants.\n- `book_appointment`: once the caller confirms a slot and gives their name and phone, book it, then read the confirmation back.");
+    if (t.kind === "slack_notify") lines.push("- `notify_owner`: send the owner a short note when something needs their attention (complaint, urgent request, VIP).");
+    if (t.kind === "webhook" && t.name) lines.push(`- \`${t.name}\`: ${t.description ?? ""}`);
   }
+  if (c.handOff.enabled && c.handOff.phone)
+    lines.push(
+      `- \`transfer_to_number\`: transfer to a human when: ${c.handOff.conditions.join("; ")}; or when you are not confident you can help. Tell the caller you are connecting them first.`,
+    );
+  // Said even with hand-off off, because goals and steps written by the owner or builder may still mention a transfer.
+  else
+    lines.push(
+      `- You cannot transfer calls, even if a goal or step above says to. Never say you are transferring, connecting or holding the call for someone. When ${[...c.handOff.conditions, "the caller asks for a person"].join("; or ")}, say you cannot connect them on this call, take their name and number, and offer a call back from the team${tools.some((t) => t.kind === "slack_notify") ? ". Alert the owner with `notify_owner` (urgency high)" : ""}.`,
+    );
+  lines.push("- `end_call`: when the caller's need is met and they say goodbye.");
+  sections.push(`# Tools\n${lines.join("\n")}`);
   if (c.memory)
     sections.push(
       `# Returning callers\nCaller name: {{caller_name}}. Previous conversation: {{last_call_summary}}. ` +
@@ -97,7 +102,7 @@ function toolUrl(ctx: CompileContext, path: string) {
 
 // Bump when compiled output changes in a way existing agents must pick up; the server re-pushes
 // every agent on start when this differs from the stored value (syncPublicUrl).
-export const COMPILE_VERSION = "2026-10-30.sim";
+export const COMPILE_VERSION = "2026-12-25.facts";
 
 // Filled in by ElevenLabs, never by the model: lets the tool endpoints recognise a simulated
 // call and answer from a sandbox instead of booking, alerting or relaying for real.

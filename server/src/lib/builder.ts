@@ -62,7 +62,11 @@ async function structured<T extends z.ZodType>(schema: T, system: string, user: 
     return res.output_parsed as z.infer<T>;
   }
   if (builderProvider() === "sarvam") {
-    const text = await sarvamChat([{ role: "system", content: system }, { role: "user", content: user }], zodTextFormat(schema, "result").schema);
+    const shape = zodTextFormat(schema, "result").schema;
+    // Sarvam enforces the schema but does not show it to the model, so without this copy the field
+    // descriptions are lost: designs come back thin, or loop until they run out of room.
+    const guided = `${system}\n\nAnswer with one JSON object that follows this schema, including every description in it:\n${JSON.stringify(shape)}`;
+    const text = await sarvamChat([{ role: "system", content: guided }, { role: "user", content: user }], shape);
     return schema.parse(JSON.parse(text));
   }
   const res = await anthropic().beta.messages.parse({
@@ -166,8 +170,36 @@ Rules:
 - Use calcom_booking when the agent books appointments or visits; transfer_to_human when the owner wants hand-off; slack_notify when the owner wants alerts.
 - Language codes: ${LANG_CODES}.`;
 
+// "transfer the call", "transfers calls", "transfer to the owner"; not "bank transfer".
+const TRANSFER = /\btransfer(s|red|ring)?\s+(the\s+|a\s+)?(calls?|callers?|customers?|patients?|them|to)\b|\bhand[- ]?off\b/i;
+
+// Faults the schema cannot catch, worded for the model that has to fix them.
+function draftProblems(brief: string, d: LlmDraft): string[] {
+  const problems: string[] = [];
+  if (d.flow.length < 3) problems.push(`The flow has ${d.flow.length} conversation steps. Split the call into 3-7 separate steps, from greeting to closing, each with its own instruction.`);
+  if (!d.handOffConditions.length && TRANSFER.test([brief, d.persona, ...d.goals, ...d.flow.map((s) => s.instruction)].join("\n")))
+    problems.push("A transfer to a person is mentioned, but handOffConditions is empty. If the owner wants hand-off, list when it should happen and add transfer_to_human to tools. If not, remove the transfer from the goals and steps.");
+  return problems;
+}
+
 export async function draftFromBrief(brief: string): Promise<LlmDraft> {
-  return structured(LlmDraft, BUILDER_SYSTEM, `Owner's description:\n"""${brief}"""`, "medium");
+  const ask = `Owner's description:\n"""${brief}"""`;
+  const first = await structured(LlmDraft, BUILDER_SYSTEM, ask, "medium");
+  const problems = draftProblems(brief, first);
+  if (!problems.length) return first;
+  try {
+    const second = await structured(
+      LlmDraft,
+      BUILDER_SYSTEM,
+      `${ask}\n\nYour first design (JSON):\n${JSON.stringify(first)}\n\nReturn the complete design again with these problems fixed:\n${problems.map((p) => `- ${p}`).join("\n")}`,
+      "medium",
+    );
+    return draftProblems(brief, second).length <= problems.length ? second : first;
+  } catch (e) {
+    // One retry only: a usable first design beats an error, and the owner can still edit it.
+    console.warn("Design retry failed, keeping the first one:", e instanceof Error ? e.message : e);
+    return first;
+  }
 }
 
 // Convert the LLM draft into a full AgentConfig. Voice is resolved separately (voices.ts).

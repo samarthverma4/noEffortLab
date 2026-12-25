@@ -203,7 +203,7 @@ export async function draftFromBrief(brief: string): Promise<LlmDraft> {
 }
 
 // Convert the LLM draft into a full AgentConfig. Voice is resolved separately (voices.ts).
-export function draftToConfig(d: LlmDraft, voice: { id: string; name: string }, prev?: AgentConfig): AgentConfig {
+export function draftToConfig(d: LlmDraft, voice: { id: string; name: string; sarvam?: string }, prev?: AgentConfig): AgentConfig {
   const pack = getPack(d.pack);
   const keepIds = new Map((prev?.guardrails ?? []).map((g) => [g.rule, g.id]));
   const translations: Record<string, string> = {};
@@ -232,7 +232,7 @@ export function draftToConfig(d: LlmDraft, voice: { id: string; name: string }, 
     handOff: { enabled: d.tools.includes("transfer_to_human") || d.handOffConditions.length > 0, phone: prev?.handOff.phone ?? "", conditions: d.handOffConditions },
     languages: d.languages.length ? d.languages : ["en"],
     hinglish: d.hinglish,
-    voice: { id: voice.id, name: voice.name, model, expressive: d.expressive, speed: prev?.voice.speed ?? (pack.id === "civic" ? 0.9 : 1), sarvam: prev?.voice.sarvam },
+    voice: { id: voice.id || prev?.voice.id || "", name: voice.name, model, expressive: d.expressive, speed: prev?.voice.speed ?? (pack.id === "civic" ? 0.9 : 1), sarvam: voice.sarvam ?? prev?.voice.sarvam },
     tools,
     knowledge: prev?.knowledge ?? [],
     successCriteria: d.successCriteria,

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { SquarePen, Search, LibraryBig, MicVocal, Languages, PanelLeftClose, PanelLeftOpen, Menu, X, type LucideIcon } from "lucide-react";
-import { api, type AgentRecord, type Status } from "../lib/api";
+import { api, type AgentRecord } from "../lib/api";
+import { useStatus } from "../lib/useStatus";
 import { LANGS, langNative, useI18n, type Lang } from "../lib/i18n";
 import { OrbDot } from "./Orb";
 import { AgentList } from "./AgentList";
@@ -41,14 +42,13 @@ function readCollapsed() {
 export function Shell() {
   const { t } = useI18n();
   const loc = useLocation();
-  const [status, setStatus] = useState<Status | null>(null);
+  const status = useStatus();
   const [agents, setAgents] = useState<AgentRecord[] | null>(null);
   const [collapsed, setCollapsedState] = useState(readCollapsed);
   const [drawer, setDrawer] = useState(false);
   const [searching, setSearching] = useState(false);
 
   useEffect(() => {
-    api<Status>("/status").then(setStatus).catch(() => {});
   }, []);
   // Refetch on navigation so a just-created agent appears in Recents.
   useEffect(() => {
@@ -75,7 +75,7 @@ export function Shell() {
     setCollapsed(false);
     setSearching(true);
   };
-  const missing = status && [!status.elevenlabs && "ElevenLabs", !status.claude && "builder model (Sarvam, Azure OpenAI or Anthropic)"].filter(Boolean);
+  const missing = status && [status.calls !== "sarvam" && !status.elevenlabs && "Sarvam or ElevenLabs", !status.claude && "builder model (Sarvam, Azure OpenAI or Anthropic)"].filter(Boolean);
 
   return (
     <div className="min-h-dvh bg-paper">

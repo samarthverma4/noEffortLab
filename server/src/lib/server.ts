@@ -3,7 +3,9 @@ import { nanoid } from "nanoid";
 import { get, put, setSetting, getSetting, type AgentRecord } from "./store.js";
 import { AgentConfig } from "./schema.js";
 import { errText, syncAgent } from "./eleven.js";
-import { env } from "./env.js";
+import { env, usesSarvam } from "./env.js";
+import { langName } from "./languages.js";
+import { canSpeak } from "./sarvam.js";
 
 export const WS_COOKIE = "ne_ws";
 
@@ -42,6 +44,14 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
 export async function loadAgent(res: Response, id: string): Promise<AgentRecord> {
   const rec = await get<AgentRecord>("agents", id);
   if (!rec || rec.workspace !== workspace(res)) throw bad("Agent not found", 404);
+  return refreshSync(rec);
+}
+
+// On Sarvam there is nothing to push: an agent is live as soon as it is saved, if Bulbul can speak
+// one of its languages. Worked out on read, so agents saved while on ElevenLabs are right too.
+export function refreshSync(rec: AgentRecord) {
+  if (usesSarvam())
+    rec.syncError = rec.config.languages.some(canSpeak) ? null : `Calls can't be spoken in ${rec.config.languages.map(langName).join(" or ")} yet. Add English or an Indian language in Settings.`;
   return rec;
 }
 
@@ -65,6 +75,7 @@ export async function saveConfig(rec: AgentRecord, config: AgentConfig, note: st
 }
 
 export async function pushToEleven(rec: AgentRecord) {
+  if (usesSarvam()) return void refreshSync(rec);
   if (!env.hasEleven) {
     rec.syncError = "ELEVENLABS_API_KEY is not set";
     return;

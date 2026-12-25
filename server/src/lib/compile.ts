@@ -19,7 +19,8 @@ export const BACKCHANNELS = ["ok", "okay", "hmm", "hm", "uh huh", "mm", "yes", "
 
 export const OUTCOMES = ["booked", "qualified", "resolved", "promise_to_pay", "escalated", "callback", "not_interested", "unresolved"] as const;
 
-export function systemPrompt(c: AgentConfig): string {
+// languageTool: ElevenLabs changes language through a tool; on Sarvam the model just replies in it.
+export function systemPrompt(c: AgentConfig, { languageTool = true } = {}): string {
   const pack = getPack(c.pack);
   const langs = c.languages.map(langName);
   const rules = [...BASE_RULES, ...c.guardrails.filter((g) => g.enabled).map((g) => g.rule)];
@@ -43,7 +44,7 @@ export function systemPrompt(c: AgentConfig): string {
   sections.push(
     `# Language\nSpeak ${langs.join(" or ")}. Start in ${langs[0]}. ` +
       (c.languages.length > 1
-        ? `If the caller speaks another of these languages, switch with the language detection tool and continue in their language. `
+        ? `If the caller speaks another of these languages, ${languageTool ? "switch with the language detection tool and continue" : "reply"} in their language. `
         : "") +
       (c.hinglish ? `Callers often mix Hindi and English (Hinglish): reply in the same mix they use. ` : "") +
       (c.languages.some((l) => l !== "en") ? `In Indian languages use simple, everyday words a caller would use at home; keep English only for words people normally say in English (appointment, doctor, OK). ` : "") +
@@ -88,7 +89,7 @@ export function systemPrompt(c: AgentConfig): string {
   return sections.join("\n\n");
 }
 
-function welcome(c: AgentConfig) {
+export function welcome(c: AgentConfig) {
   if (!c.aiDisclosure) return c.welcomeMessage;
   // Make sure disclosure is there without doubling it.
   return /\b(AI|artificial|virtual assistant|एआई)\b/i.test(c.welcomeMessage)
@@ -108,7 +109,7 @@ export const COMPILE_VERSION = "2026-12-25.facts";
 // call and answer from a sandbox instead of booking, alerting or relaying for real.
 const CONVERSATION = { ne_conversation: { type: "string" as const, dynamicVariable: "system__conversation_id" } };
 
-function webhookTools(c: AgentConfig, ctx: CompileContext): ElevenLabs.PromptAgentApiModelInputToolsItem[] {
+export function webhookTools(c: AgentConfig, ctx: CompileContext): ElevenLabs.PromptAgentApiModelInputToolsItem[] {
   const headers = { "x-noeffort-secret": ctx.toolSecret };
   const out: ElevenLabs.PromptAgentApiModelInputToolsItem[] = [];
   const str = (description: string) => ({ type: "string" as const, description });

@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { RefreshCw, Flag, Trash2, Phone, Globe, FlaskConical, Megaphone, CalendarCheck } from "lucide-react";
 import { api, type BookingRecord, type CallRecord } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
+import { getStatus, useStatus } from "../../lib/useStatus";
 import { langName } from "../../../../server/src/lib/languages";
 import type { StudioProps } from "../../pages/Studio";
 
@@ -18,6 +19,7 @@ export function CallsTab({ agent }: StudioProps) {
   const [filter, setFilter] = useState<"all" | "flagged">("all");
   const [err, setErr] = useState<string | null>(null);
   const selectedId = params.get("call");
+  const status = useStatus();
 
   const load = () => api<{ calls: CallRecord[]; bookings: BookingRecord[] }>(`/agents/${agent.id}/calls`).then(setData).catch((e) => setErr(e.message));
   const sync = async () => {
@@ -33,8 +35,8 @@ export function CallsTab({ agent }: StudioProps) {
     }
   };
   useEffect(() => {
-    load().then(() => {
-      if (agent.elevenAgentId) sync();
+    load().then(async () => {
+      if (agent.elevenAgentId || (await getStatus().catch(() => null))?.calls === "sarvam") sync();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agent.id]);
@@ -82,7 +84,7 @@ export function CallsTab({ agent }: StudioProps) {
                 </button>
               ))}
             </div>
-            <button className="btn btn-ghost ms-auto !py-1 text-sm" onClick={sync} disabled={syncing || !agent.elevenAgentId}>
+            <button className="btn btn-ghost ms-auto !py-1 text-sm" onClick={sync} disabled={syncing || !(agent.elevenAgentId || status?.calls === "sarvam")}>
               <RefreshCw className={`size-4 ${syncing ? "animate-spin" : ""}`} /> {syncing ? "Checking…" : "Check for new calls"}
             </button>
           </div>

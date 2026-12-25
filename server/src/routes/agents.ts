@@ -3,17 +3,19 @@ import multer from "multer";
 import { z } from "zod";
 import { nanoid } from "nanoid";
 import { applyEdit, canReadPhotos, draftFromBrief, draftToConfig, hasBuilder, LlmDraftSchema, PHOTO_TYPES, readPhoto } from "../lib/builder.js";
-import { eleven, listConversations, recommendVoice, sessionCredentials } from "../lib/eleven.js";
+import { eleven, listConversations, sessionCredentials } from "../lib/eleven.js";
 import { ingestConversation } from "../lib/ingest.js";
+import { finishIdleCalls, startCall } from "../lib/livecall.js";
+import { pickVoice } from "../lib/sarvam.js";
 import { sessionVars } from "../lib/memory.js";
 import { runStressTest } from "../lib/stress.js";
 import { getPack } from "../lib/packs.js";
 import { createSample } from "../lib/samples.js";
 import { getSim, startSim } from "../lib/simcall.js";
 import { AgentConfig, BRIEF_MAX } from "../lib/schema.js";
-import { env } from "../lib/env.js";
+import { env, usesSarvam } from "../lib/env.js";
 import { get, list, put, remove, setSetting, type AgentRecord, type BookingRecord, type CallRecord, type CampaignRecord, type StressReport } from "../lib/store.js";
-import { bad, h, loadAgent, newAgentRecord, pushToEleven, saveConfig, workspace } from "../lib/server.js";
+import { bad, h, loadAgent, newAgentRecord, pushToEleven, refreshSync, saveConfig, workspace } from "../lib/server.js";
 
 export const agents = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
@@ -22,7 +24,7 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 
 
 agents.get("/", h(async (_req, res) => {
   const all = await list<AgentRecord>("agents", workspace(res));
-  res.json(all.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+  res.json(all.map(refreshSync).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
 }));
 
 // Step 1 of creation: brief -> structured design, nothing created yet. The client shows it in
@@ -38,12 +40,12 @@ agents.post("/draft", h(async (req, res) => {
 agents.post("/", h(async (req, res) => {
   const parsed = z.object({ brief: z.string().min(10).max(BRIEF_MAX), draft: LlmDraftSchema.optional() }).safeParse(req.body);
   if (!parsed.success) throw bad(`Describe your agent in 10 to ${BRIEF_MAX} characters.`);
-  if (!env.hasEleven) throw bad("ELEVENLABS_API_KEY is not set on the server.", 500);
+  if (!usesSarvam() && !env.hasEleven) throw bad("Set the Sarvam key on the server to create agents.", 500);
   if (!parsed.data.draft && !hasBuilder()) throw bad("No builder model is configured: set the Sarvam, Azure OpenAI or Anthropic variables in .env.", 500);
   const draft = parsed.data.draft ?? (await draftFromBrief(parsed.data.brief));
   if (!draft.languages.length) draft.languages = ["en"];
   if (!draft.goals.filter(Boolean).length) throw bad("Add at least one thing the agent should do.");
-  const voice = await recommendVoice(draft.voiceStyle, draft.languages[0] ?? "en");
+  const voice = await pickVoice(draft.voiceStyle, draft.languages);
   const rec = newAgentRecord(workspace(res), parsed.data.brief, draftToConfig(draft, voice));
   await pushToEleven(rec);
   await put("agents", rec);
@@ -79,7 +81,7 @@ agents.patch("/:id", h(async (req, res) => {
 
 agents.delete("/:id", h(async (req, res) => {
   const rec = await loadAgent(res, req.params.id);
-  if (rec.elevenAgentId) await eleven().conversationalAi.agents.delete(rec.elevenAgentId).catch(() => {});
+  if (rec.elevenAgentId && env.hasEleven) await eleven().conversationalAi.agents.delete(rec.elevenAgentId).catch(() => {});
   await remove("agents", rec.id);
   res.json({ ok: true });
 }));
@@ -126,7 +128,7 @@ agents.post("/:id/edit", h(async (req, res) => {
   if (instruction.length < 2 || instruction.length > 1000) throw bad("Type what you want to change.");
   const before = rec.config;
   const r = await applyEdit(before, instruction);
-  const voice = r.voiceChange ? await recommendVoice(r.draft.voiceStyle, r.draft.languages[0] ?? "en") : { id: before.voice.id, name: before.voice.name };
+  const voice = r.voiceChange ? await pickVoice(r.draft.voiceStyle, r.draft.languages) : { id: before.voice.id, name: before.voice.name };
   const next = draftToConfig(r.draft, voice, before);
   next.voice.speed = Math.min(1.2, Math.max(0.7, r.speed || before.voice.speed));
   const saved = await saveConfig(rec, next, instruction);
@@ -144,6 +146,7 @@ agents.post("/:id/restore", h(async (req, res) => {
 // Knowledge base: file (PDF, DOCX, TXT...), photo (read into text), URL or pasted text -> ElevenLabs KB.
 agents.post("/:id/knowledge", upload.single("file"), h(async (req, res) => {
   const rec = await loadAgent(res, req.params.id);
+  if (usesSarvam()) throw bad("Documents can't be used on Sarvam calls yet. For now, put prices and timings in the agent's steps or goals.");
   const kb = eleven().conversationalAi.knowledgeBase.documents;
   let doc: { id: string; name: string; type: "file" | "url" | "text" };
   if (req.file && (PHOTO_TYPES as readonly string[]).includes(req.file.mimetype)) {
@@ -174,7 +177,7 @@ agents.delete("/:id/knowledge/:docId", h(async (req, res) => {
   const rec = await loadAgent(res, req.params.id);
   const config = { ...rec.config, knowledge: rec.config.knowledge.filter((k) => k.id !== req.params.docId) };
   const saved = await saveConfig(rec, config, "Removed a knowledge document");
-  await eleven().conversationalAi.knowledgeBase.documents.delete(req.params.docId, { force: true }).catch(() => {});
+  if (env.hasEleven) await eleven().conversationalAi.knowledgeBase.documents.delete(req.params.docId, { force: true }).catch(() => {});
   res.json(saved);
 }));
 
@@ -183,8 +186,12 @@ agents.delete("/:id/knowledge/:docId", h(async (req, res) => {
 // Signed URL for the in-browser test console. The API key never reaches the client.
 agents.get("/:id/session", h(async (req, res) => {
   const rec = await loadAgent(res, req.params.id);
-  if (!rec.elevenAgentId) throw bad(rec.syncError ? `Agent is not live yet: ${rec.syncError}` : "Agent is not live yet", 409);
   const visitor = typeof req.query.visitor === "string" ? req.query.visitor : null;
+  if (usesSarvam()) {
+    if (rec.syncError) throw bad(rec.syncError, 409);
+    return res.json(await startCall(rec, visitor, "test"));
+  }
+  if (!rec.elevenAgentId) throw bad(rec.syncError ? `Agent is not live yet: ${rec.syncError}` : "Agent is not live yet", 409);
   const channel = req.query.channel === "phone" ? "phone_sim" : "test";
   res.json({ ...(await sessionCredentials(rec.elevenAgentId)), dynamicVariables: await sessionVars(rec, visitor, channel) });
 }));
@@ -223,9 +230,14 @@ agents.get("/:id/calls", h(async (req, res) => {
   res.json({ calls: calls.sort((a, b) => b.startedAt.localeCompare(a.startedAt)), bookings });
 }));
 
-// "Sync" pulls finished conversations from ElevenLabs (works on localhost without the webhook).
+// "Sync" pulls finished conversations from ElevenLabs (works on localhost without the webhook), or
+// on Sarvam saves calls whose browser closed without hanging up.
 agents.post("/:id/calls/sync", h(async (req, res) => {
   const rec = await loadAgent(res, req.params.id);
+  if (usesSarvam()) {
+    const added = await finishIdleCalls(rec);
+    return res.json({ added, total: added });
+  }
   if (!rec.elevenAgentId) throw bad("Agent is not live yet", 409);
   const convs = await listConversations(rec.elevenAgentId);
   let added = 0;
@@ -242,7 +254,7 @@ agents.delete("/:id/calls/:callId", h(async (req, res) => {
   const call = await get<CallRecord>("calls", req.params.callId);
   if (!call || call.agentId !== rec.id) throw bad("Call not found", 404);
   await remove("calls", call.id);
-  await eleven().conversationalAi.conversations.delete(call.id).catch(() => {});
+  if (env.hasEleven && !call.id.startsWith("sv_")) await eleven().conversationalAi.conversations.delete(call.id).catch(() => {});
   res.json({ ok: true });
 }));
 
@@ -357,11 +369,9 @@ agents.post("/:id/campaigns", h(async (req, res) => {
 
 // "Try a sample assistant": explore every screen without writing a brief.
 agents.post("/sample", h(async (_req, res) => {
-  const voice = env.hasEleven
-    ? await recommendVoice({ gender: "female", age: "young", accent: "indian", description: "warm" }, "en").catch(() => ({ id: "", name: "Choose a voice" }))
-    : { id: "", name: "Choose a voice" };
+  const voice = await pickVoice({ gender: "female", age: "young", accent: "indian", description: "warm" }, ["en"]).catch(() => ({ id: "", name: "Choose a voice" }));
   const rec = await createSample(workspace(res), voice);
-  if (voice.id) await pushToEleven(rec);
+  if (usesSarvam() || voice.id) await pushToEleven(rec);
   else rec.syncError = env.hasEleven ? "Pick a voice in Settings to put it live" : "ELEVENLABS_API_KEY is not set";
   await put("agents", rec);
   await setSetting(`slug:${rec.slug}`, rec.id);

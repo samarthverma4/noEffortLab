@@ -6,7 +6,7 @@ import type { AgentConfig } from "./schema.js";
 // Document store: MongoDB (one collection per kind, _id = our id), or JSON files under
 // .data/ when MONGODB_URI is not set. Collections are small; workspaces scope every read.
 
-export type Collection = "agents" | "calls" | "callers" | "campaigns" | "consents" | "settings" | "bookings";
+export type Collection = "agents" | "calls" | "callers" | "campaigns" | "consents" | "settings" | "bookings" | "livecalls";
 
 export type BookingRecord = { id: string; workspace: string; agentId: string; start: string; name: string; phone: string; reason?: string; source: "calcom" | "demo"; createdAt: string };
 
@@ -32,7 +32,7 @@ export type AgentRecord = {
 export type TranscriptTurn = { role: "user" | "agent"; message: string; t?: number; tool?: string };
 
 export type CallRecord = {
-  id: string; // ElevenLabs conversation id
+  id: string; // ElevenLabs conversation id, or sv_... for a Sarvam call
   workspace: string;
   agentId: string;
   channel: "web" | "phone" | "test" | "campaign" | "widget";
@@ -89,7 +89,7 @@ export async function connectStore() {
   connecting ??= mongoose.connect(process.env.MONGODB_URI!, { dbName: process.env.MONGODB_DB || "noeffortlabs" });
   await connecting;
   await Promise.all(
-    (["agents", "calls", "callers", "campaigns", "consents", "bookings"] as Collection[]).map((c) =>
+    (["agents", "calls", "callers", "campaigns", "consents", "bookings", "livecalls"] as Collection[]).map((c) =>
       coll(c).createIndex({ workspace: 1, updatedAt: -1 }).catch(() => {}),
     ),
   );

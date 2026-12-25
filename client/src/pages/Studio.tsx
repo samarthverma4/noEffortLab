@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Lock } from "lucide-react";
 import { api, type AgentRecord } from "../lib/api";
 import { useI18n } from "../lib/i18n";
+import { isLive, useStatus } from "../lib/useStatus";
 import { getPack } from "../../../server/src/lib/packs";
 import { emitAgent, onAgent } from "../lib/agentEvents";
 import { TalkTab } from "../components/studio/TalkTab";
@@ -21,6 +22,7 @@ type Tab = (typeof TABS)[number];
 export function Studio() {
   const { id } = useParams();
   const { t, lang } = useI18n();
+  const status = useStatus();
   const [params, setParams] = useSearchParams();
   const tab = (TABS.includes(params.get("tab") as Tab) ? params.get("tab") : "talk") as Tab;
   const [agent, setAgentState] = useState<AgentRecord | null>(null);
@@ -52,7 +54,7 @@ export function Studio() {
     );
   if (!agent) return <p className="text-muted">Loading…</p>;
 
-  const live = Boolean(agent.elevenAgentId) && !agent.syncError;
+  const live = isLive(agent, status);
   const labels: Record<Tab, string> = { talk: t.tabTalk, flow: t.tabFlow, settings: t.tabSettings, test: t.tabTest, share: t.tabShare, calls: t.tabCalls, campaigns: t.tabCampaigns };
   const props: StudioProps = { agent, setAgent, save };
 
@@ -65,7 +67,7 @@ export function Studio() {
         </div>
         <div className="flex items-center gap-2 pb-1 text-sm">
           <span className={`size-2.5 rounded-full ${live ? "bg-ok" : "bg-bad"}`} aria-hidden="true" />
-          <span>{live ? "Live on ElevenLabs" : "Not live"}</span>
+          <span>{live ? "Live" : "Not live"}</span>
           {agent.readiness && (
             <button onClick={() => setParams({ tab: "test" })} className="mono rounded-full border border-line px-2.5 py-0.5 hover:bg-subtle">
               Ready {agent.readiness.score}%
@@ -75,7 +77,7 @@ export function Studio() {
       </header>
       {agent.syncError && (
         <p role="alert" className="mt-3 rounded-xl bg-bad-soft px-4 py-3 text-sm text-bad">
-          Your changes are saved here but ElevenLabs did not accept them yet: {agent.syncError}
+          Your changes are saved here but are not live yet: {agent.syncError}
         </p>
       )}
       {params.get("new") && live && (

@@ -5,13 +5,14 @@ import { fileURLToPath } from "url";
 import { existsSync } from "fs";
 import { agents } from "./routes/agents.js";
 import { voices } from "./routes/voices.js";
+import { live } from "./routes/live.js";
 import { misc } from "./routes/misc.js";
 import { hooks } from "./routes/hooks.js";
 import { errorHandler, pushToEleven, workspaceCookie } from "./lib/server.js";
 import { connectStore, getSetting, listAll, put, setSetting, storeBackend, type AgentRecord } from "./lib/store.js";
 import { ensurePostCallWebhook } from "./lib/eleven.js";
 import { COMPILE_VERSION } from "./lib/compile.js";
-import { env, isPublicUrl } from "./lib/env.js";
+import { env, isPublicUrl, usesSarvam } from "./lib/env.js";
 
 export const app = express();
 app.disable("x-powered-by");
@@ -25,6 +26,7 @@ app.use(cookieParser());
 app.use("/api", workspaceCookie);
 app.use("/api/agents", agents);
 app.use("/api/voices", voices);
+app.use("/api/live", live);
 app.use("/api", misc);
 app.use("/api", (_req, res) => res.status(404).json({ error: "Not found" }));
 app.use(errorHandler);
@@ -40,7 +42,7 @@ if (existsSync(clientDist)) {
 await connectStore();
 
 // On Vercel there is no listen(): each cold start re-checks that ElevenLabs points at this deploy.
-if (process.env.VERCEL && env.hasEleven && isPublicUrl()) {
+if (process.env.VERCEL && !usesSarvam() && env.hasEleven && isPublicUrl()) {
   syncPublicUrl().catch((e) => console.warn("Could not update ElevenLabs with the public URL:", e?.message ?? e));
 }
 

@@ -3,34 +3,52 @@ import { ConversationProvider } from "@elevenlabs/react";
 import { Mic, Square, Send, Undo2, Wrench, Zap, PhoneCall } from "lucide-react";
 import { api, visitorId, type AgentRecord } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
+import { useStatus } from "../../lib/useStatus";
+import { useSarvamCall, type VoiceCall } from "../../lib/useSarvamCall";
 import { useVoiceSession } from "../../lib/useVoiceSession";
 import { Orb } from "../Orb";
 import { SimCallModal } from "./SimCallModal";
 import type { StudioProps } from "../../pages/Studio";
 
 export function TalkTab(props: StudioProps) {
+  const status = useStatus();
   return (
     <div className="grid gap-6 lg:grid-cols-[1.25fr_1fr]">
-      <ConversationProvider>
-        <Console agent={props.agent} />
-      </ConversationProvider>
+      {!status ? (
+        <section className="card p-5 text-muted">Loading…</section>
+      ) : status.calls === "sarvam" ? (
+        <SarvamConsole agent={props.agent} />
+      ) : (
+        <ConversationProvider>
+          <ElevenConsole agent={props.agent} />
+        </ConversationProvider>
+      )}
       <EditChat {...props} />
     </div>
   );
 }
 
-function Console({ agent }: { agent: AgentRecord }) {
-  const { t } = useI18n();
+const sessionPath = (agent: AgentRecord) => `/agents/${agent.id}/session?visitor=${encodeURIComponent(visitorId())}`;
+
+function SarvamConsole({ agent }: { agent: AgentRecord }) {
+  const v = useSarvamCall();
+  return <Console agent={agent} v={v} begin={() => v.start(() => api(sessionPath(agent)))} ready={!agent.syncError} canSimulate={false} />;
+}
+
+function ElevenConsole({ agent }: { agent: AgentRecord }) {
   const v = useVoiceSession();
+  const ready = Boolean(agent.elevenAgentId);
+  return <Console agent={agent} v={v} begin={() => v.start(() => api(sessionPath(agent)))} ready={ready} canSimulate={ready} />;
+}
+
+function Console({ agent, v, begin, ready, canSimulate }: { agent: AgentRecord; v: VoiceCall; begin: () => void; ready: boolean; canSimulate: boolean }) {
+  const { t } = useI18n();
   const [simOpen, setSimOpen] = useState(false);
   const live = v.status === "connected";
   const scroller = useRef<HTMLOListElement>(null);
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
   }, [v.turns.length]);
-
-  const begin = () =>
-    v.start(() => api(`/agents/${agent.id}/session?visitor=${encodeURIComponent(visitorId())}`));
 
   return (
     <section className="card p-5" aria-label="Test console">
@@ -39,9 +57,10 @@ function Console({ agent }: { agent: AgentRecord }) {
           size={210}
           active={live}
           speaking={v.isSpeaking}
+          processing={v.isThinking}
           getInput={v.getInput}
           getOutput={v.getOutput}
-          label={live ? (v.isSpeaking ? "Assistant is speaking. You can cut in any time." : "Listening…") : v.status === "connecting" ? "Connecting…" : "Press start and talk like a caller would"}
+          label={live ? (v.isSpeaking ? "Assistant is speaking. You can cut in any time." : v.isThinking ? "Thinking…" : "Listening…") : v.status === "connecting" ? "Connecting…" : "Press start and talk like a caller would"}
         />
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
           {live || v.status === "connecting" ? (
@@ -49,11 +68,11 @@ function Console({ agent }: { agent: AgentRecord }) {
               <Square className="size-4 text-bad" /> {t.endCall}
             </button>
           ) : (
-            <button className="btn btn-primary" onClick={begin} disabled={!agent.elevenAgentId}>
+            <button className="btn btn-primary" onClick={begin} disabled={!ready}>
               <Mic className="size-5" /> {t.startCall}
             </button>
           )}
-          <button className="btn btn-ghost" onClick={() => setSimOpen(true)} disabled={!agent.elevenAgentId || live || v.status === "connecting"} title={t.scSimulateHint}>
+          <button className="btn btn-ghost" onClick={() => setSimOpen(true)} disabled={!canSimulate || live || v.status === "connecting"} title={t.scSimulateHint}>
             <PhoneCall className="size-4" /> {t.scSimulate}
           </button>
         </div>

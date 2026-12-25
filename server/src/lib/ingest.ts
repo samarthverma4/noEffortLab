@@ -4,7 +4,7 @@ import { env } from "./env.js";
 import { get, put, type AgentRecord, type CallRecord, type CallerRecord } from "./store.js";
 
 // One path for every finished call (webhook or manual sync):
-// ElevenLabs native analysis + Claude owner-facing insights -> call record, caller memory, Slack alert.
+// ElevenLabs native analysis (when it ran the call) + owner-facing insights from the builder model -> call record, caller memory, Slack alert.
 
 export const callerId = (agentId: string, key: string) => `${agentId}:${key.replace(/[^0-9a-zA-Z_+-]/g, "")}`;
 
@@ -13,7 +13,12 @@ export async function ingestConversation(conversationId: string, rec: AgentRecor
   if (String(conv.status) !== "done" && String(conv.status) !== "failed") return null;
   // Simulated calls (AI customer vs the agent) never become call records, caller memory or alerts.
   if (conv.conversationInitiationClientData?.dynamicVariables?.ne_channel === "simulation") return null;
-  const base = toCallRecord(conv, rec);
+  return saveCall(toCallRecord(conv, rec), rec, alert);
+}
+
+type FinishedCall = Omit<CallRecord, "summary" | "sentiment" | "needsAttention"> & { nativeSummary: string };
+
+export async function saveCall(base: FinishedCall, rec: AgentRecord, alert = true): Promise<CallRecord> {
   const nativeFlag = base.data.needs_attention === true;
   let call: CallRecord = {
     ...base,

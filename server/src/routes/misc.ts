@@ -4,10 +4,11 @@ import { architectAgentId } from "../lib/architect.js";
 import { eleven, errText, sessionCredentials } from "../lib/eleven.js";
 import { transcribe } from "../lib/sarvam.js";
 import { builderModel, builderProvider, hasBuilder } from "../lib/builder.js";
-import { env, isPublicUrl } from "../lib/env.js";
+import { env, isPublicUrl, usesSarvam } from "../lib/env.js";
+import { startCall } from "../lib/livecall.js";
 import { sessionVars } from "../lib/memory.js";
 import { get, getSetting, storeBackend, type AgentRecord } from "../lib/store.js";
-import { bad, h } from "../lib/server.js";
+import { bad, h, refreshSync } from "../lib/server.js";
 
 export const misc = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
@@ -16,6 +17,7 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 
 misc.get("/status", (_req, res) => {
   res.json({
     elevenlabs: env.hasEleven,
+    calls: usesSarvam() ? "sarvam" : "elevenlabs",
     claude: hasBuilder(),
     builder: builderProvider() ? { provider: builderProvider(), model: builderModel() } : null,
     store: storeBackend(),
@@ -91,9 +93,10 @@ misc.post("/phone-numbers", h(async (req, res) => {
 misc.get("/public/:slug", h(async (req, res) => {
   const id = await getSetting<string>(`slug:${req.params.slug}`);
   const rec = id ? await get<AgentRecord>("agents", id) : null;
-  if (!rec?.elevenAgentId) throw bad("This assistant is not published.", 404);
+  if (!rec || (usesSarvam() ? refreshSync(rec).syncError : !rec.elevenAgentId)) throw bad("This assistant is not published.", 404);
   if (!req.query.session)
-    return res.json({ name: rec.config.name, businessName: rec.config.businessName, languages: rec.config.languages, pack: rec.config.pack, welcome: rec.config.welcomeMessage });
+    return res.json({ name: rec.config.name, businessName: rec.config.businessName, languages: rec.config.languages, pack: rec.config.pack, welcome: rec.config.welcomeMessage, calls: usesSarvam() ? "sarvam" : "elevenlabs" });
   const visitor = typeof req.query.visitor === "string" ? req.query.visitor.slice(0, 64) : null;
-  res.json({ ...(await sessionCredentials(rec.elevenAgentId)), dynamicVariables: await sessionVars(rec, visitor, req.query.channel === "widget" ? "widget" : "web") });
+  if (usesSarvam()) return res.json(await startCall(rec, visitor, req.query.channel === "widget" ? "widget" : "web"));
+  res.json({ ...(await sessionCredentials(rec.elevenAgentId!)), dynamicVariables: await sessionVars(rec, visitor, req.query.channel === "widget" ? "widget" : "web") });
 }));

@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, type AgentRecord } from "../lib/api";
 import { useI18n } from "../lib/i18n";
+import { isLive, useStatus } from "../lib/useStatus";
 import { getPack } from "../../../server/src/lib/packs";
 import { langName } from "../../../server/src/lib/languages";
 import { applyChange, emitAgent, onAgent } from "../lib/agentEvents";
 
 export function Agents() {
   const { t, lang } = useI18n();
+  const status = useStatus();
   const [agents, setAgents] = useState<AgentRecord[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -41,8 +43,8 @@ export function Agents() {
             <li key={a.id}>
               <Link to={`/agents/${a.id}`} className="card block h-full p-5 hover:border-fg-2">
                 <div className="flex items-center gap-2 text-sm">
-                  <span className={`size-2 rounded-full ${a.elevenAgentId && !a.syncError ? "bg-ok" : "bg-bad"}`} aria-hidden="true" />
-                  <span className="text-muted">{a.elevenAgentId && !a.syncError ? "Live" : "Not live"}</span>
+                  <span className={`size-2 rounded-full ${isLive(a, status) ? "bg-ok" : "bg-bad"}`} aria-hidden="true" />
+                  <span className="text-muted">{isLive(a, status) ? "Live" : "Not live"}</span>
                   {a.readiness && <span className="mono ms-auto rounded-full bg-subtle px-2 py-0.5">Ready {a.readiness.score}%</span>}
                 </div>
                 <h2 className="mt-2 text-xl font-semibold">{a.config.name}</h2>

@@ -17,5 +17,8 @@ export const env = {
   hasEleven: Boolean(process.env.ELEVENLABS_API_KEY),
 };
 
+// Calls and voices run on Sarvam whenever its key is set. VOICE_PROVIDER=elevenlabs goes back.
+export const usesSarvam = () => Boolean(env.sarvamKey) && process.env.VOICE_PROVIDER !== "elevenlabs";
+
 // ElevenLabs can only call tools / webhooks on a public URL.
 export const isPublicUrl = () => !/localhost|127\.0\.0\.1/.test(env.appUrl);

@@ -3,6 +3,7 @@ import { Play, Square, Check, Loader2, Mic } from "lucide-react";
 import { api, type VoiceOption } from "../../lib/api";
 import type { FormProps } from "./SettingsTab";
 import { CloneVoice } from "./CloneVoice";
+import { useStatus } from "../../lib/useStatus";
 
 const USE_CASES = [
   ["conversational", "Conversation"],
@@ -24,7 +25,10 @@ const LANG: Record<string, string> = { en: "English", hi: "Hindi", enhi: "Hindi 
 
 // Browse and filter voices, hear the agent's own welcome line in each before choosing.
 export function VoicePicker({ draft, set }: FormProps) {
-  const [source, setSource] = useState(draft.voice.sarvam ? "sarvam" : "library");
+  // When calls run on Sarvam, only its voices and settings apply.
+  const onSarvam = useStatus()?.calls === "sarvam";
+  const [picked, setSource] = useState(draft.voice.sarvam ? "sarvam" : "library");
+  const source = onSarvam ? "sarvam" : picked;
   const library = source === "library";
   const sarvam = source === "sarvam";
   const [useCase, setUseCase] = useState("conversational");
@@ -68,14 +72,14 @@ export function VoicePicker({ draft, set }: FormProps) {
     }
   };
 
-  // A Bulbul voice reads the welcome line of its own language.
+  // A Bulbul voice reads the welcome line of its own language when the agent speaks it.
   const bulbulLine = (v: VoiceOption) => {
-    const language = v.language !== "enhi" ? v.language : draft.languages.find((l) => l === "en" || l === "hi")!;
+    const language = draft.languages.find((l) => (v.language === "enhi" ? l === "en" || l === "hi" : l === v.language)) ?? draft.languages[0];
     return { language, text: language === draft.languages[0] ? draft.welcomeMessage : draft.welcomeTranslations[language] || draft.welcomeMessage };
   };
 
   const choose = async (v: VoiceOption) => {
-    if (v.source === "sarvam") return set("voice", { ...draft.voice, sarvam: v.id });
+    if (v.source === "sarvam") return set("voice", { ...draft.voice, sarvam: v.id, ...(onSarvam && { name: v.name }) });
     let id = v.id;
     if (v.source === "library") {
       setAdopting(v.id);
@@ -96,14 +100,17 @@ export function VoicePicker({ draft, set }: FormProps) {
       <div className="flex flex-wrap items-center gap-3 rounded-xl bg-subtle p-3">
         <span className="text-sm text-muted">Current voice</span>
         <span className="font-display text-lg font-semibold">{draft.voice.name || "Voice"}</span>
-        <button className="btn btn-ghost ms-auto !py-1.5 text-sm" onClick={() => setShowClone((s) => !s)}>
-          <Mic className="size-4" /> Use my own voice
-        </button>
+        {!onSarvam && (
+          <button className="btn btn-ghost ms-auto !py-1.5 text-sm" onClick={() => setShowClone((s) => !s)}>
+            <Mic className="size-4" /> Use my own voice
+          </button>
+        )}
       </div>
       {showClone && <CloneVoice onCloned={(id, name) => (set("voice", { ...draft.voice, id, name }), setShowClone(false))} />}
 
       <fieldset>
         <legend className="label mb-2">How it speaks</legend>
+        {!onSarvam && (<>
         <div className="grid gap-2 sm:grid-cols-2">
           {MODELS.map(([id, title, body]) => (
             <label key={id} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${draft.voice.model === id ? "border-fg" : "border-line"}`}>
@@ -122,6 +129,7 @@ export function VoicePicker({ draft, set }: FormProps) {
             <span className="block text-sm text-muted">Adapts its tone to the moment: reassuring with a worried patient, upbeat in sales. Needs an Eleven v4 option.</span>
           </span>
         </label>
+        </>)}
         <label className="mt-3 block max-w-sm">
           <span className="label">Speaking speed: {draft.voice.speed.toFixed(2)}×</span>
           <input type="range" min={0.7} max={1.2} step={0.05} value={draft.voice.speed} onChange={(e) => set("voice", { ...draft.voice, speed: Number(e.target.value) })} className="w-full accent-[var(--color-fg)]" />
@@ -131,11 +139,11 @@ export function VoicePicker({ draft, set }: FormProps) {
       <fieldset>
         <legend className="label mb-2">Find a voice</legend>
         <div className="flex flex-wrap gap-2">
-          <select className="field !w-auto" aria-label="Voice source" value={source} onChange={(e) => setSource(e.target.value)}>
+          {!onSarvam && <select className="field !w-auto" aria-label="Voice source" value={source} onChange={(e) => setSource(e.target.value)}>
             <option value="sarvam">Sarvam Bulbul voices</option>
             <option value="library">ElevenLabs voice library</option>
             <option value="mine">My voices</option>
-          </select>
+          </select>}
           {library && (
             <select className="field !w-auto" aria-label="Use case" value={useCase} onChange={(e) => setUseCase(e.target.value)}>
               {USE_CASES.map(([v, l]) => (
@@ -161,7 +169,7 @@ export function VoicePicker({ draft, set }: FormProps) {
         </div>
       </fieldset>
 
-      {sarvam && <p className="text-sm text-muted">You can hear and choose a Bulbul voice here. Calls still use {draft.voice.name || "the current voice"} for now.</p>}
+      {sarvam && !onSarvam && <p className="text-sm text-muted">You can hear and choose a Bulbul voice here. Calls still use {draft.voice.name || "the current voice"} for now.</p>}
       {err && (
         <p role="alert" className="text-sm text-bad">
           {err}

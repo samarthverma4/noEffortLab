@@ -1,8 +1,7 @@
-import { transcribe as scribe, type VoiceOption } from "./eleven.js";
-import { env } from "./env.js";
+import { recommendVoice, transcribe as scribe, type VoiceOption } from "./eleven.js";
+import { env, usesSarvam } from "./env.js";
 
 // Sarvam APIs over plain HTTPS: Bulbul (text to speech), Saaras (speech to text) and the 105B chat model.
-// Live calls still run on ElevenLabs.
 
 const API = "https://api.sarvam.ai";
 
@@ -49,8 +48,25 @@ export const isSarvamVoice = (id: string) => SARVAM_VOICES.some((v) => v.id === 
 
 export function sarvamVoices(q: { languages: string[]; gender?: string }) {
   const fits = (l: string) => (l === "enhi" ? q.languages.includes("en") || q.languages.includes("hi") : q.languages.includes(l));
-  return SARVAM_VOICES.filter((v) => fits(v.language) && (!q.gender || v.gender === q.gender));
+  const own = SARVAM_VOICES.filter((v) => fits(v.language));
+  // Malayalam has no voice made for it, but the others can read it.
+  return (own.length || !q.languages.some(canSpeak) ? own : SARVAM_VOICES).filter((v) => !q.gender || v.gender === q.gender);
 }
+
+export const canSpeak = (language: string) => language in TTS_LANGUAGES;
+
+// Every speaker can read every language Bulbul knows, so an agent keeps one voice when the caller
+// switches. One made for the agent's main language sounds most natural.
+export function pickBulbul(gender: string, languages: string[]) {
+  const main = languages.find(canSpeak) ?? "en";
+  const pool = SARVAM_VOICES.filter((v) => v.gender === gender);
+  const from = pool.length ? pool : SARVAM_VOICES;
+  const v = from.find((v) => v.language === main) ?? from[0];
+  return { id: "", name: v.name, sarvam: v.id };
+}
+
+export const pickVoice = async (style: Parameters<typeof recommendVoice>[0], languages: string[]): Promise<{ id: string; name: string; sarvam?: string }> =>
+  usesSarvam() ? pickBulbul(style.gender, languages) : recommendVoice(style, languages[0] ?? "en");
 
 async function call(path: string, body: FormData | object, timeout = 20_000): Promise<Response> {
   if (!env.sarvamKey) throw new Error("SARVAM_API_KEY is not set on the server.");
@@ -90,11 +106,25 @@ export async function sarvamChat(messages: ChatMessage[], schema?: object): Prom
   return text;
 }
 
-// Speaks text with Bulbul; the response body is an MP3 stream.
-export function bulbul(speaker: string, text: string, language: string, pace = 1) {
+export type TalkMessage =
+  | { role: "system" | "user"; content: string }
+  | { role: "assistant"; content: string | null; tool_calls?: ToolUse[] }
+  | { role: "tool"; tool_call_id: string; content: string };
+export type ToolUse = { id: string; type: "function"; function: { name: string; arguments: string } };
+export type TalkTool = { type: "function"; function: { name: string; description: string; parameters: object } };
+
+// The agent's next move in a live call. This variant is tuned for talking and never stops to think.
+export async function sarvamTalk(messages: TalkMessage[], tools?: TalkTool[]): Promise<{ content: string | null; tool_calls?: ToolUse[] | null }> {
+  const r = await call("/v2/chat/completions", { model: "sarvam-105b-conversations", messages, max_tokens: 400, temperature: 0.4, ...(tools && { tools }) });
+  const { choices } = (await r.json()) as { choices?: { message?: { content: string | null; tool_calls?: ToolUse[] | null } }[] };
+  return choices?.[0]?.message ?? { content: null };
+}
+
+// Speaks text with Bulbul; the response body is an MP3 stream, or raw 16-bit audio at pcmRate.
+export function bulbul(speaker: string, text: string, language: string, pace = 1, pcmRate?: number) {
   const code = TTS_LANGUAGES[language];
   if (!code) throw new Error("Bulbul does not speak this language.");
-  return call("/text-to-speech/stream", { text, language_code: code, speaker, model: "bulbul:v4-flash", pace, output_audio_codec: "mp3" });
+  return call("/text-to-speech/stream", { text, language_code: code, speaker, model: "bulbul:v4-flash", pace, ...(pcmRate ? { output_audio_codec: "linear16", speech_sample_rate: pcmRate } : { output_audio_codec: "mp3" }) });
 }
 
 export async function saaras(file: Blob, language?: string) {
